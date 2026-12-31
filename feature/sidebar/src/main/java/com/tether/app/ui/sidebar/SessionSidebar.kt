@@ -144,6 +144,8 @@ data class SidebarActions(
     val onToggleShowEnded: () -> Unit = {},
     val onSortModeChange: (SidebarSort) -> Unit = {},
     val onSelectSession: (String) -> Unit = {},
+    /** GH #350: a row of the archived list, about to be opened. */
+    val onAdoptArchived: (com.tether.app.protocol.model.AgentSession) -> Unit = {},
     val onReopenHistory: (HistorySession) -> Unit = {},
     /** (session id, the server origin the control was armed for: T13.2 r3). */
     val onEndSession: (String, String?) -> Unit = { _, _ -> },
@@ -590,6 +592,7 @@ private fun SidebarContent(
             now = state.now,
             onOpen = actions.onSelectSession,
             onDismiss = { archivedSheet = false },
+            onAdopt = actions.onAdoptArchived,
         )
     }
 

@@ -36,6 +36,9 @@ import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
 import kotlinx.coroutines.launch
 
+/** GH #350: the chat on screen is archived, so a failed bubble offers no Send again. Provided by the shell. */
+val LocalChatArchived = androidx.compose.runtime.compositionLocalOf { false }
+
 /** GH #350: provided by the shell; the default reaches no server. */
 val LocalArchivedSource = staticCompositionLocalOf<ArchivedSource> { ArchivedSource.Unavailable }
 
@@ -59,6 +62,7 @@ internal fun ArchivedComposer(
     queued: List<QueuedMessage>,
     onOpenSession: (String) -> Unit,
     modifier: Modifier = Modifier,
+    drafts: QueueDrafts = queueDrafts(),
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
@@ -88,22 +92,8 @@ internal fun ArchivedComposer(
         null -> refusal?.let { Archived.reason(it.code, session.provider) }
     }
     Column(modifier.fillMaxWidth().testTag(ARCHIVED_BAR_TAG), verticalArrangement = Arrangement.spacedBy(t.css.spaceXs)) {
-        if (queued.isNotEmpty()) {
-            Column(Modifier.fillMaxWidth().heightIn(max = 176.dp).verticalScroll(rememberScrollState())) {
-                val cannotReopen = session.readOnly || Archived.isRetired(session.provider)
-                Text(
-                    if (cannotReopen) tr("This chat is read only.") else tr("Reopen the chat to send or change this."),
-                    style = type.body,
-                    color = t.muted,
-                )
-                SelectionContainer {
-                    Column(verticalArrangement = Arrangement.spacedBy(t.css.spaceXs)) {
-                        queued.forEach { Text(it.text, style = type.body, color = t.ink) }
-                    }
-                }
-            }
-        }
-        KeptDrafts(session.id, queued)
+        ArchivedQueue(queued, cannotReopen = session.readOnly || Archived.isRetired(session.provider) || !session.handedOffTo.isNullOrEmpty())
+        KeptDrafts(session.id, queued, drafts)
         Text(tr("Archived. Read only."), style = type.body, color = t.ink)
         reason?.let { Text(it, style = type.body, color = t.muted) }
         if (successor != null) {
@@ -128,24 +118,44 @@ internal fun ArchivedComposer(
     }
 }
 
-/**
- * Text typed in a waiting message's sheet that the server does not have (the archive closed the sheet). It stays, readable and
- * copyable, until the operator throws it away; after Reopen the row's sheet opens with it again.
- */
+/** An archived chat's waiting messages: only readable, with why. */
 @Composable
-private fun KeptDrafts(sessionId: String, queued: List<QueuedMessage>) {
+internal fun ArchivedQueue(queued: List<QueuedMessage>, cannotReopen: Boolean) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    val drafts = LocalQueueDrafts.current
+    if (queued.isEmpty()) return
+    Column(Modifier.fillMaxWidth().heightIn(max = 176.dp).verticalScroll(rememberScrollState())) {
+        Text(
+            if (cannotReopen) tr("This chat is read only.") else tr("Reopen the chat to send or change this."),
+            style = type.body,
+            color = t.muted,
+        )
+        SelectionContainer {
+            Column(verticalArrangement = Arrangement.spacedBy(t.css.spaceXs)) {
+                queued.forEach { Text(it.text, style = type.body, color = t.ink) }
+            }
+        }
+    }
+}
+
+/**
+ * Typed text the server's rows do not show and no open sheet holds (an archive closed it, the send is unanswered, or the row
+ * left). It stays, readable and copyable, until the operator throws it away; the row's sheet, while there is one, opens with it.
+ */
+@Composable
+internal fun KeptDrafts(sessionId: String, queued: List<QueuedMessage>, drafts: QueueDrafts) {
+    val t = LocalTetherTokens.current
+    val type = LocalTetherTypography.current
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboard.current
-    val kept = drafts.of(sessionId).filter { (queueId, text) ->
+    val kept = drafts.of(sessionId).filter { (queueId, draft) ->
         val stored = queued.firstOrNull { it.queueId == queueId }?.text
-        stored == null || (text != stored && text.trimEnd() != stored)
+        queueId != drafts.showing && (stored == null || draftChanged(draft.text, stored))
     }
     if (kept.isEmpty()) return
     Column(Modifier.fillMaxWidth().heightIn(max = 176.dp).verticalScroll(rememberScrollState())) {
-        kept.forEach { (queueId, text) ->
+        kept.forEach { (queueId, draft) ->
+            val text = draft.text
             SelectionContainer {
                 Text(text, style = type.body, color = t.ink, modifier = Modifier.testTag(ARCHIVED_DRAFT_TAG))
             }

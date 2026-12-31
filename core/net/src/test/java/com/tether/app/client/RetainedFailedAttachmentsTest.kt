@@ -196,14 +196,15 @@ class RetainedFailedAttachmentsTest {
     }
 
     @Test
-    fun anArchivedSessionDropReleasesTheBytes() {
+    fun anArchivedSessionKeepsTheRowAndItsBytes() {
         val client = connected()
         failedAttachmentRow(client, two)
         assertEquals(twoBytes, client.retainedFailedBytes)
         val ws = lastWs!!
         ws.send("""{"type":"session","session":{"id":"s1","provider":"claude","name":"n","cwd":"/w","status":"active","startedAt":1,"updatedAt":9,"endedAt":null,"exitCode":null,"pinned":false,"mode":"headless","runtimeArchived":true}}""")
-        h.await(client.failedSends) { rows -> rows.none { it.sessionId == "s1" } }
-        assertEquals(0L, client.retainedFailedBytes)
+        h.serverBarrier(ws)
+        assertTrue(client.failedSends.value.any { it.text == "with files" })
+        assertEquals(twoBytes, client.retainedFailedBytes)
     }
 
     @Test

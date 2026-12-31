@@ -148,6 +148,9 @@ internal data class OverviewChoiceFor(val origin: String?, val choice: com.tethe
 /** ta-coik.20: the Rename dialog's target (the session id and the name it had); saved so a rotation keeps the dialog and its typed name. */
 private data class RenameTarget(val id: String, val name: String)
 
+/** GH #350: text typed for waiting messages, kept across chats and rotations while the process lives. */
+private val processQueueDrafts = com.tether.app.ui.chat.QueueDrafts()
+
 private val RenameTargetSaver = androidx.compose.runtime.saveable.listSaver<RenameTarget?, String>(
     save = { t -> if (t == null) emptyList() else listOf(t.id, t.name) },
     restore = { v -> if (v.size == 2) RenameTarget(v[0], v[1]) else null },
@@ -364,10 +367,12 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
     LaunchedEffect(prefs) { prefs.showEnded(vm.client.serverUrl).distinctUntilChanged().collect { showEnded = it } }
     LaunchedEffect(showEnded) { vm.setShowEnded(showEnded) }
     val visibleSessions = if (showEnded == false) sessions.filter { it.status != "exited" } else sessions
+    // GH #350: an archived chat can be read whatever "Show ended sessions" says.
+    val selectable = if (showEnded == false) sessions.filter { it.status != "exited" || it.runtimeArchived } else sessions
     // ta-coik.42 (dashboard.tsx 90fbb9f :710-717): the pending target while it is listed, else the pick;
     // resolved here from the same list the shell shows, so the switch lands in the same frame.
-    val selectedId = selectionShown(pendingSessionId, activeId) { id -> visibleSessions.any { it.id == id } }
-    val selectedSession = if (showEnded == null) null else visibleSessions.firstOrNull { it.id == selectedId }
+    val selectedId = selectionShown(pendingSessionId, activeId) { id -> selectable.any { it.id == id } }
+    val selectedSession = if (showEnded == null) null else selectable.firstOrNull { it.id == selectedId }
     val session = selectedSession?.takeIf { sessionsView }
     // w105: the "new since you left" mark of the session on screen (NewSinceEffect.kt), read by the transcript.
     val newSince = remember { com.tether.app.ui.chat.NewSinceHolder() }
@@ -830,6 +835,8 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                         LocalWorkspaceFileOpener provides fileLinks,
                         com.tether.app.ui.chat.LocalToolMediaSaver provides mediaSaver,
                         com.tether.app.ui.chat.LocalArchivedSource provides vm.client.archived,
+                        com.tether.app.ui.chat.LocalChatArchived provides (session?.runtimeArchived == true),
+                        com.tether.app.ui.chat.LocalQueueDrafts provides processQueueDrafts,
                         com.tether.app.ui.chat.LocalProposalActions provides com.tether.app.ui.chat.rememberProposalActions(vm, session?.id, proposalOptions),
                     ) {
                         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {

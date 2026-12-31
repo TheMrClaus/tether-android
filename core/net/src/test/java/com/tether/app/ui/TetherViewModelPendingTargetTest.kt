@@ -211,6 +211,14 @@ class TetherViewModelPendingTargetTest {
     }
 
     @Test
+    fun anArchivedChatIsShownWithShowEndedOff() {
+        list(chat("a"), chat("x", status = "exited").copy(runtimeArchived = true))
+        vm.setShowEnded(false)
+        vm.selectSession("x")
+        assertEquals("x", vm.selectedSessionId.value)
+    }
+
+    @Test
     fun theChatOnScreenChangingDropsWhatWasStagedForThePreviousOne() {
         aOnScreen()
         vm.openSession("x")

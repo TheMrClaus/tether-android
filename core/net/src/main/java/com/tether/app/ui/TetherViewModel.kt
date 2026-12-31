@@ -1063,7 +1063,7 @@ class TetherViewModel(
         val list = client.sessions.value
         val filter = showEnded
         val next = selectionShown(_pendingSessionId.value, _activeId.value) { id ->
-            list.any { it.id == id && (filter != false || it.status != "exited") }
+            list.any { it.id == id && (filter != false || it.status != "exited" || it.runtimeArchived) }
         }
         if (next == _selectedSessionId.value) return
         stagedAttachments.clear()

@@ -460,6 +460,8 @@ internal fun QueuedMessages(
     onSteer: (queueId: String) -> Unit = {},
     /** v165: "Interrupt and send" on one row: that row is the next turn. Defaults to a plain interrupt. */
     onInterruptRow: ((queueId: String, turnId: String) -> Unit)? = null,
+    drafts: QueueDrafts = queueDrafts(),
+    linkDown: Boolean = false,
 ) {
     val t = LocalTetherTokens.current
     val instructionIndex = queued.indexOfFirst { it.isHandoverRequest }
@@ -471,12 +473,11 @@ internal fun QueuedMessages(
     // Spec §3 Android 3: the open sheet's row, per session; it closes itself when the row leaves (flushed, withdrawn elsewhere).
     var openId by rememberSaveable(sessionId) { mutableStateOf<String?>(null) }
     val open = queued.withIndex().firstOrNull { it.value.queueId == openId }
-    val drafts = LocalQueueDrafts.current
-    // A row that left while the chat is open takes its typed text with it, as before.
+    // A row that left while the chat is open takes an edit that was never sent with it, as before.
     LaunchedEffect(open == null, openId) {
         val gone = openId
         if (gone != null && open == null) {
-            drafts.drop(gone)
+            drafts.rowLeft(gone)
             openId = null
         }
     }
@@ -558,7 +559,8 @@ internal fun QueuedMessages(
             handoverStage, instruction = message.isHandoverRequest, peer = message.isPeer, held = message.held,
             index = open.index, instructionIndex = instructionIndex,
         ).takeIf { !handedOff }
-        QueuedMessageSheet(
+        androidx.compose.runtime.CompositionLocalProvider(LocalQueueDrafts provides drafts) { QueuedMessageSheet(
+            linkDown = linkDown,
             sessionId = sessionId,
             message = message,
             summary = summaryOf(message, open.index),
@@ -587,7 +589,7 @@ internal fun QueuedMessages(
                 if (confirmingRowId == message.queueId) onConfirmRow(null)
                 openId = null
             },
-        )
+        ) }
     }
 }
 

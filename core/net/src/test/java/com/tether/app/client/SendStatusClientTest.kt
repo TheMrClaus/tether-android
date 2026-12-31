@@ -17,7 +17,7 @@ import org.junit.Test
  * syncPendingState): `sending` while on the wire, `waiting` while the link is down, the record is
  * not (re)transmitted yet, or nothing came back for UNACKED_CLOSE_MS. `failedSends` is
  * use-tether.ts :450-497: a send given up on, until dismissed, retracted by a later proof of
- * acceptance, or dropped with its archived session.
+ * acceptance. An archived session keeps them and turns its pending sends into them.
  */
 class SendStatusClientTest {
 
@@ -219,11 +219,26 @@ class SendStatusClientTest {
     }
 
     @Test
-    fun anArchivedSessionDropsItsFailedBubbles() {
-        val (client, _) = givenUp("archived")
+    fun anArchivedSessionKeepsItsFailedBubblesAndRefusesSendAgain() {
+        val (client, key) = givenUp("archived")
         val ws = reconnect(client)
         ws.send("""{"type":"session","session":${sessionJson(archived = true)}}""")
-        h.await(client.failedSends) { it.isEmpty() }
+        h.serverBarrier(ws)
+        client.sendAgain(key)
+        assertEquals(listOf(key), client.failedSends.value.map { it.key })
+        assertTrue(client.pendingSends.value.isEmpty())
+    }
+
+    @Test
+    fun archivingTurnsAPendingSendIntoANotDeliveredMessage() {
+        val (client, ws) = connected()
+        client.send("s1", "still on the way")
+        val key = sentKey()
+        ws.send("""{"type":"session","session":${sessionJson(archived = true)}}""")
+        val row = h.await(client.failedSends) { it.isNotEmpty() }.single()
+        assertEquals(key, row.key)
+        assertEquals("still on the way", row.text)
+        h.await(client.pendingSends) { it.isEmpty() }
     }
 
     @Test

@@ -6,9 +6,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -82,7 +82,7 @@ internal fun ArchivedEntry(
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    val rows = archivedSearchMatches(state, matched)
+    val rows = remember(state.archivedSessions, state.query, state.harness, state.archivedTextHits, matched) { archivedSearchMatches(state, matched) }
     Column(modifier.fillMaxWidth()) {
         Text(
             tr("Archived"),
@@ -96,15 +96,13 @@ internal fun ArchivedEntry(
                 .testTag(ArchivedTags.Entry),
         )
         if (rows.isNotEmpty()) {
-            Column(Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
-                rows.forEach { session ->
-                    androidx.compose.runtime.key(session.id) {
-                        Column(Modifier.fillMaxWidth().padding(horizontal = t.css.spaceMd)) {
-                            ArchivedTitle(session, Format.relativeTimeAgo(session.updatedAt.toDouble(), state.now.toDouble()), state.workspaceRoot) { onOpen(session.id) }
-                            // What the row already says about itself hides the button; the server judges the rest at the press.
-                            if (session.handedOffTo.isNullOrEmpty() && Archived.barRefusal(session.provider, session.readOnly, null) == null) {
-                                ReopenControl(session, source, onOpen)
-                            }
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 220.dp)) {
+                items(rows, key = { it.id }) { session ->
+                    Column(Modifier.fillMaxWidth().padding(horizontal = t.css.spaceMd)) {
+                        ArchivedTitle(session, Format.relativeTimeAgo(session.updatedAt.toDouble(), state.now.toDouble()), state.workspaceRoot) { onOpen(session.id) }
+                        // What the row already says about itself hides the button; the server judges the rest at the press.
+                        if (session.handedOffTo.isNullOrEmpty() && Archived.barRefusal(session.provider, session.readOnly, null) == null) {
+                            ReopenControl(session, source, onOpen)
                         }
                     }
                 }
@@ -188,9 +186,10 @@ internal fun ArchivedSheet(
     now: Long,
     onOpen: (String) -> Unit,
     onDismiss: () -> Unit,
+    onAdopt: (AgentSession) -> Unit = {},
 ) {
     TetherSheet(onDismiss = onDismiss, title = tr("Archived chats"), cardWidth = 480.dp) {
-        ArchivedSheetContent(source, workspaceRoot, now, onOpen = { onDismiss(); onOpen(it) })
+        ArchivedSheetContent(source, workspaceRoot, now, onOpen = { onDismiss(); onOpen(it) }, onAdopt = onAdopt)
     }
 }
 
@@ -202,6 +201,7 @@ internal fun ArchivedSheetContent(
     now: Long,
     onOpen: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onAdopt: (AgentSession) -> Unit = {},
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
@@ -264,13 +264,18 @@ internal fun ArchivedSheetContent(
                 field()
             },
         )
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-            list.rows.forEach { row ->
-                androidx.compose.runtime.key(row.session.id) {
-                    val session = row.session
-                    ArchivedTitle(session, Format.relativeTimeAgo((session.lastMessageAt ?: session.startedAt).toDouble(), now.toDouble()), workspaceRoot) { onOpen(session.id) }
+        LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false)) {
+            items(list.rows, key = { it.session.id }) { row ->
+                val session = row.session
+                // The row goes with the press, so a chat the session list lacks can still be read.
+                val open: (String) -> Unit = { id ->
+                    if (id == session.id) onAdopt(session)
+                    onOpen(id)
+                }
+                Column(Modifier.fillMaxWidth()) {
+                    ArchivedTitle(session, Format.relativeTimeAgo((session.lastMessageAt ?: session.startedAt).toDouble(), now.toDouble()), workspaceRoot) { open(session.id) }
                     if (row.reopen.ok) {
-                        ReopenControl(session, source, onOpen)
+                        ReopenControl(session, source, open)
                     } else {
                         Text(Archived.reason(row.reopen.code, session.provider), style = css(type.ui, 0.72f, 400), color = t.muted)
                         val successor = row.reopen.successor
@@ -280,20 +285,24 @@ internal fun ArchivedSheetContent(
                     }
                 }
             }
-            val failed = list.failed
-            val status = when {
-                failed == true -> tr("Restart Tether to finish updating, then try again.")
-                failed == false -> tr("Could not load the archived chats.")
-                list.loading -> tr("Loading…")
-                list.rows.isEmpty() -> if (query.isBlank()) tr("No archived chats.") else tr("No archived chat matches your search.")
-                else -> null
-            }
-            status?.let { Text(it, style = type.body, color = t.muted) }
-            val next = list.next
-            if (failed != null) {
-                TextButton(onClick = { attempt++ }, modifier = Modifier.testTag(ArchivedTags.Retry)) { Text(tr("Try again")) }
-            } else if (next != null) {
-                TextButton(enabled = !list.loading, onClick = { scope.launch { load(next) } }, modifier = Modifier.testTag(ArchivedTags.More)) { Text(tr("Show more")) }
+            item {
+                Column(Modifier.fillMaxWidth()) {
+                    val failed = list.failed
+                    val status = when {
+                        failed == true -> tr("Restart Tether to finish updating, then try again.")
+                        failed == false -> tr("Could not load the archived chats.")
+                        list.loading -> tr("Loading…")
+                        list.rows.isEmpty() -> if (query.isBlank()) tr("No archived chats.") else tr("No archived chat matches your search.")
+                        else -> null
+                    }
+                    status?.let { Text(it, style = type.body, color = t.muted) }
+                    val next = list.next
+                    if (failed != null) {
+                        TextButton(onClick = { attempt++ }, modifier = Modifier.testTag(ArchivedTags.Retry)) { Text(tr("Try again")) }
+                    } else if (next != null) {
+                        TextButton(enabled = !list.loading, onClick = { scope.launch { load(next) } }, modifier = Modifier.testTag(ArchivedTags.More)) { Text(tr("Show more")) }
+                    }
+                }
             }
         }
     }

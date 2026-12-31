@@ -12,7 +12,7 @@ class ArchivedTest {
 
     @Test fun decodesRowsAndVerdicts() {
         val page = Archived.page(
-            body("""{"sessions":[{"id":"Ab12","provider":"claude","name":"Fix login","cwd":"/work/app","runtimeArchived":true,"reopen":{"ok":false,"code":"handed_off","successor":"Cd34"}}],"next":"1:Ab12"}"""),
+            body("""{"sessions":[{"id":"Ab12","provider":"claude","name":"Fix login","cwd":"/work/app","status":"exited","startedAt":1,"updatedAt":2,"runtimeArchived":true,"reopen":{"ok":false,"code":"handed_off","successor":"Cd34"}}],"next":"1:Ab12"}"""),
         )!!
         assertEquals("1:Ab12", page.next)
         assertEquals("Ab12", page.rows.single().session.id)

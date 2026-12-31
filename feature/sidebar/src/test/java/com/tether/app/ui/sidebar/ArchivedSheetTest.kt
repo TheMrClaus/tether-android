@@ -90,6 +90,25 @@ class ArchivedSheetTest {
         rule.onNodeWithText("Archived").assertExists()
     }
 
+    @Test fun aPressedRowHandsItselfOverBeforeItIsOpened() {
+        val source = Source { ArchivedPage.Ok(listOf(ArchivedRow(chat("a1", "First chat"), ArchivedVerdict(ok = true))), null) }
+        val events = mutableListOf<String>()
+        rule.setContent {
+            TetherTheme(choiceFor(TetherSkin.StudioDark), VisualStyle.LiquidGlass) {
+                ArchivedSheetContent(source, SidebarFixtures.ROOT, SidebarFixtures.NOW, { events += "open $it" }, onAdopt = { events += "adopt ${it.id}" })
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithTag(ArchivedTags.row("a1")).performClick()
+        assertEquals(listOf("adopt a1", "open a1"), events)
+    }
+
+    @Test fun aLongListDrawsOnlyWhatIsOnScreen() {
+        sheet(Source { ArchivedPage.Ok((0 until 500).map { ArchivedRow(chat("c$it", "Chat $it"), ArchivedVerdict(ok = true)) }, null) })
+        rule.onNodeWithTag(ArchivedTags.row("c0")).assertIsDisplayed()
+        rule.onNodeWithTag(ArchivedTags.row("c499")).assertDoesNotExist()
+    }
+
     @Test fun aSearchByIdListsTheChatWithReopen() {
         val old = chat("Zz99", "First chat")
         val state = SidebarFixtures.state(listOf(old), query = "zz99").copy(archivedListed = true, archivedSessions = listOf(old))

@@ -259,6 +259,7 @@ fun SessionDrawer(
             onOpenGlobalSearch = vm::openGlobalSearch,
         ).copy(
             onOpenScheduledActions = onOpenScheduledActions,
+            onAdoptArchived = client::adoptArchived,
             onRenameSession = onRenameSession,
             onTogglePinSession = { id, pinned -> client.pin(id, pinned) },
             onHandOver = onHandOver,

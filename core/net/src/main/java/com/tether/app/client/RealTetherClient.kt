@@ -3806,21 +3806,21 @@ class RealTetherClient(
             }
             is ServerMessage.SessionUpdate -> {
                 if (message.session.runtimeArchived) {
-                    // use-tether.ts:827 — an archived session refuses every send: drop its records.
-                    val changed = synchronized(lock) {
-                        if (socket !== webSocket) return@synchronized false
-                        val next = PendingInput.forgetSession(pendingStore, message.session.id)
-                        if (next === pendingStore) return@synchronized false
-                        forgetLocked(pendingStore.records.filter { it.sessionId == message.session.id }.map { it.key })
-                        pendingStore = next
-                        true
+                    // tth-w641: an archived session refuses every send, so its records can never be accepted. They are not
+                    // dropped: each becomes a "Not delivered" message to read, copy and dismiss.
+                    var parked = GivenUp.NONE
+                    synchronized(lock) {
+                        if (socket !== webSocket) return@synchronized
+                        val records = pendingStore.records.filter { it.sessionId == message.session.id }
+                        if (records.isEmpty()) return@synchronized
+                        forgetLocked(records.map { it.key })
+                        records.forEach { attachmentUploads?.release(it.key) }
+                        pendingStore = PendingInput.forgetSession(pendingStore, message.session.id)
+                        parked = givenUpLocked(records)
                     }
-                    if (changed) persistPending()
-                    // use-tether.ts 90fbb9f :846-852: its failed bubbles can never be retried; drop them too.
-                    ifCurrent(webSocket) {
-                        updateFailed { current ->
-                            current.filter { it.sessionId != message.session.id }.takeIf { it.size != current.size } ?: current
-                        }
+                    if (parked.records.isNotEmpty()) {
+                        recordFailed(parked)
+                        persistPending()
                     }
                 }
                 ifCurrent(webSocket) {
@@ -4616,6 +4616,12 @@ class RealTetherClient(
         mirrorOriginLocked()?.let { mirrorLink?.sessions(it, listOf(session), full = false) }
     }
 
+    override fun adoptArchived(session: AgentSession) {
+        synchronized(lock) {
+            if (sessionsState.value.none { it.id == session.id }) upsertSessionLocked(session)
+        }
+    }
+
     // ------------------------------------------------------------------
     // Durable send (§5.6)
     // ------------------------------------------------------------------
@@ -5305,6 +5311,7 @@ class RealTetherClient(
             if (!pendingLoaded || haltedLocked()) return@synchronized false
             val row = failedSendsState.value.firstOrNull { it.key == key && it.canSendAgain } ?: return@synchronized false
             if (pendingStore.records.any { it.key == key }) return@synchronized false
+            if (sessionsState.value.any { it.id == row.sessionId && it.runtimeArchived }) return@synchronized false
             val kind = if (turnRunning(row.sessionId)) PendingInput.KIND_QUEUE else PendingInput.KIND_SEND
             // tth-87eo: the retained bytes go back into the new record, which follows the spool rules like any send.
             val attachments = if (row.attachmentCount > 0) retainedFailed.take(key)?.takeIf { it.isNotEmpty() } else null

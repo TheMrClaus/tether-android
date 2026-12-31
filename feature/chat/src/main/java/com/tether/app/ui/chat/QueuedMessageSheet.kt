@@ -20,6 +20,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -77,7 +78,7 @@ internal class QueueEditState(initial: String, private val keep: (String?) -> Un
     var dirty by mutableStateOf(false)
     fun type(next: String) { value = next; dirty = true; keep(next) }
     fun revert(serverText: String) { value = serverText; settle() }
-    /** The text was sent, removed or thrown away: nothing typed is left to keep. */
+    /** The text was removed, thrown away or is the server's own: nothing typed is left to keep. */
     fun settle() { dirty = false; keep(null) }
     /** Blank removes; changed saves; unchanged does nothing (the web's blur commit, [queueCommit]). */
     fun commit(serverText: String): QueueCommit = queueCommit(value, serverText)
@@ -88,7 +89,9 @@ internal class QueueEditState(initial: String, private val keep: (String?) -> Un
  * meta line, the row's full wait label (plain text: the row's open area owns the one live region), the attachments, the text
  * exactly as stored (read-only) or an editable field for the operator's own rows, and the row's actions. Closing it commits a
  * pending edit with no confirm; on a held row a CHANGED close re-queues it and an UNCHANGED close sends nothing. Send again
- * calls [onSave] with the current text directly (it must reach the server even when unchanged).
+ * calls [onSave] with the current text directly (it must reach the server even when unchanged). GH #350: a sheet that saw the
+ * archive, a row newly held or a lost connection never sends or removes by being closed; what was sent stays in [QueueDrafts]
+ * until the server's rows show it.
  */
 @Composable
 internal fun QueuedMessageSheet(
@@ -114,29 +117,63 @@ internal fun QueuedMessageSheet(
     onSteer: () -> Unit = {},
     /** GH #350: the chat whose typed text is kept if an archive takes the sheet away; null keeps nothing. */
     sessionId: String? = null,
+    /** GH #350: the copy on screen is not live, or the agents are down: the chat may be archived and reopened unseen. */
+    linkDown: Boolean = false,
 ) {
-    val drafts = LocalQueueDrafts.current
-    val edit = remember(message.queueId) {
-        val kept = drafts.text(message.queueId)
+    val drafts = queueDrafts()
+    val id = message.queueId
+    // Text kept from before (an archive took the sheet, or a send is unanswered) is only sent by a press.
+    var pressOnly by remember(id) { mutableStateOf(drafts.get(id) != null) }
+    val openedHeld = remember(id) { message.held }
+    val latched = linkDown || (message.held && !openedHeld)
+    LaunchedEffect(id, latched, pressOnly) {
+        if (latched) pressOnly = true
+        if (pressOnly) drafts.hold(id)
+    }
+    DisposableEffect(id) {
+        drafts.showing = id
+        onDispose { if (drafts.showing == id) drafts.showing = null }
+    }
+    val edit = remember(id) {
+        val kept = drafts.text(id)
         QueueEditState(kept ?: message.text) { typed ->
-            if (typed == null) drafts.drop(message.queueId) else if (sessionId != null) drafts.keep(sessionId, message.queueId, typed)
+            if (typed == null) {
+                drafts.drop(id)
+            } else if (sessionId != null) {
+                drafts.keep(sessionId, id, typed)
+                if (pressOnly) drafts.hold(id)
+            }
         }.also { it.dirty = kept != null }
     }
     // Text changed on another device mirrors in unless this one is editing.
     LaunchedEffect(message.text) { if (!edit.dirty) edit.value = message.text }
     val editable = !message.isPeer && !message.isHandoverRequest && !handedOff
+    val send: (String) -> Unit = { text ->
+        onSave(text)
+        if (sessionId != null) drafts.sent(sessionId, id, text)
+        edit.dirty = false
+    }
     val dismiss: () -> Unit = {
-        if (!editable) onClose() else when (val c = edit.commit(message.text)) {
-            QueueCommit.Remove -> { edit.settle(); onRemove() }
-            is QueueCommit.Save -> { onSave(c.text); edit.settle(); onClose() }
-            QueueCommit.Nothing -> { edit.settle(); onClose() }
+        if (!editable) {
+            onClose()
+        } else {
+            val keepOnly = pressOnly || latched
+            when (val c = edit.commit(message.text)) {
+                QueueCommit.Remove -> if (keepOnly) onClose() else { edit.settle(); onRemove() }
+                is QueueCommit.Save -> {
+                    if (!keepOnly && drafts.get(id)?.sent != c.text) send(c.text)
+                    onClose()
+                }
+                QueueCommit.Nothing -> { edit.settle(); onClose() }
+            }
         }
     }
+    val kept = editable && (pressOnly || latched) && edit.commit(message.text) != QueueCommit.Nothing
     TetherSheet(onDismiss = dismiss, title = summary.sheetTitle, cardWidth = queueSheetCardWidth()) {
         QueuedMessageSheetBody(
             message, summary, waitLabel, handedOff, removable, editable, edit,
             offerInterruptAndSend, confirmationCopy, confirming, onConfirmingChange, interruptLock, interruptTurnId, interruptIdentity,
-            onInterruptNow, onSave, onRemove, onClose, rowAction, steerPending, onSteer,
+            onInterruptNow, send, onRemove, onClose, rowAction, steerPending, onSteer, kept,
         )
     }
 }
@@ -192,6 +229,8 @@ private fun ColumnScope.QueuedMessageSheetBody(
     rowAction: QueueWait.RowAction,
     steerPending: Boolean,
     onSteer: () -> Unit,
+    /** Typed text this sheet will not send by being closed: it can be thrown away here. */
+    kept: Boolean = false,
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
@@ -201,7 +240,7 @@ private fun ColumnScope.QueuedMessageSheetBody(
     fun commitNow() {
         when (val c = edit.commit(message.text)) {
             QueueCommit.Remove -> { edit.settle(); onRemove() }
-            is QueueCommit.Save -> { onSave(c.text); edit.settle() }
+            is QueueCommit.Save -> onSave(c.text)
             QueueCommit.Nothing -> Unit
         }
     }
@@ -273,7 +312,7 @@ private fun ColumnScope.QueuedMessageSheetBody(
         // The footer: the row's own actions; a footer with no action is not drawn (the handover instruction while one is underway).
         val withdrawLabel = if (message.isPeer) QUEUE_SHEET_WITHDRAW_LABEL else QUEUE_SHEET_REMOVE_LABEL
         val canSendAgain = editable && message.held
-        val hasActions = removable || canSendAgain || offerInterruptAndSend
+        val hasActions = removable || canSendAgain || offerInterruptAndSend || kept
         if (hasActions) {
             Box(Modifier.fillMaxWidth().padding(top = t.css.spaceXs).height(1.dp).background(t.line))
             if (confirming && offerInterruptAndSend && rowAction == QueueWait.RowAction.InterruptAndSend) {
@@ -297,7 +336,8 @@ private fun ColumnScope.QueuedMessageSheetBody(
                     verticalArrangement = Arrangement.spacedBy(t.css.spaceXs),
                 ) {
                     if (removable) SheetAction(withdrawLabel, { edit.settle(); onRemove() })
-                    if (canSendAgain) SheetAction(QUEUE_SHEET_SEND_AGAIN_LABEL, { onSave(edit.value.trimEnd()); edit.settle(); onClose() }, enabled = edit.value.isNotBlank())
+                    if (canSendAgain) SheetAction(QUEUE_SHEET_SEND_AGAIN_LABEL, { onSave(edit.value.trimEnd()); onClose() }, enabled = edit.value.isNotBlank())
+                    if (kept) SheetAction(tr("Discard typed text"), { edit.revert(message.text) })
                     if (offerInterruptAndSend && rowAction == QueueWait.RowAction.Steer) {
                         QueueRowActionPill(
                             action = QueueWait.RowAction.Steer,
