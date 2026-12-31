@@ -181,9 +181,14 @@ class CommandTransmissionTest {
         h.await(client.sessions) { list -> list.any { it.id == "s1" && !it.runtimeArchived } }
         assertTrue("a reopen sends nothing by itself", frames("send").isEmpty())
         client.sendAgain(row.key)
-        val sent = frames("send").single()
-        assertEquals("first words", sent.str("text"))
-        assertEquals(row.key, sent.str("idempotencyKey"))
+        // The foreground command's turn is still running, so it goes as a queued message under the row's key
+        // (the server dedupes a queueId against accepted keys), never as a `send` into the turn.
+        val frames = h.framesUntilBarrier()
+        val queued = frames.single { it.type() == "queue-add" }
+        assertEquals("s1", queued.str("sessionId"))
+        assertEquals("first words", queued.str("text"))
+        assertEquals(row.key, queued.str("queueId"))
+        assertTrue(frames.none { it.type() == "send" })
         assertTrue(client.failedSends.value.isEmpty())
     }
 
