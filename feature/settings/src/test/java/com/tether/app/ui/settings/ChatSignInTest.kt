@@ -149,6 +149,22 @@ class ChatSignInTest : SettingsShotBase() {
         assertEquals("one sign-in", 1, source.calls.size)
     }
 
+    @Test fun aFailedSignInDoesNotKeepSignedOutOnceTheServerIsClear() {
+        val source = SignInCli()
+        show(source)
+        press(ChatSignInTags.SignIn)
+        source.start = "error"
+        settle()
+        // Failed while the account is still signed out: the notice stays, to try again.
+        rule.onNodeWithTag(ChatSignInTags.SignIn).assertExists()
+        // He signs in on the computer: the next good turn clears the server's state.
+        auth = null
+        turn = "t2"
+        settle()
+        rule.onNodeWithTag(ChatSignInTags.Notice).assertDoesNotExist()
+        assertNull(notice.open)
+    }
+
     @Test fun anApiKeyOpensTheAccountInSettings() {
         auth = signedOut("api_key")
         show(SignInCli())

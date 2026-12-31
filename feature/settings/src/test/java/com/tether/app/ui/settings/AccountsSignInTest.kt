@@ -115,6 +115,21 @@ class AccountsSignInProjectionTest {
         assertEquals("Connected", projection.entities.first { it.id == "account:codex:work" }.supporting)
     }
 
+    /** Usage names a Codex profile's reading `profile:<id>`; its account is `<id>`. */
+    @Test fun aProfilesReadingTakesItsOwnAccountsStateAndUpdateKeyLandsOnIt() {
+        val codex = programs.first { it.id == "codex" }
+        val own = codex.accounts.single()
+        val two = codex.copy(accounts = listOf(own.copy(loggedIn = true), own.copy(id = "work", loggedIn = false)))
+        val usage = listOf("default", "profile:work").map { RuntimeDeskNavItem(RuntimeDeskEntities.usage("codex", it), "Codex $it") }
+        val projection = SettingsAccountProjector.project(emptyList(), usage, null, listOf(two))
+        val items = projection.entities.associateBy { it.id }
+        assertEquals("Connected", items.getValue("account:codex:default").supporting)
+        assertEquals("Signed out", items.getValue("account:codex:profile:work").supporting)
+        assertEquals("account:codex:profile:work", projection.canonicalEntity("account:codex:work"))
+        assertEquals("account:codex:default", projection.canonicalEntity("account:codex:codex-host-default"))
+        assertEquals("usage:codex:profile:work", projection.usageEntity("account:codex:work"))
+    }
+
     @Test fun aPageThatLeavesDoesNotStopAnotherPagesWatch() {
         val c = signInController(SignInCli())
         val codex = c.overview!!.providers.first()
@@ -195,6 +210,29 @@ class AccountsSignInTest : SettingsShotBase() {
         assertTrue(count("Re-sign in") > 0)
         assertTrue(count("Sign out") > 0)
         picture("codex-signed-in")
+    }
+
+    /** Web provider-account-row.tsx: while an account signs in, the sign-in box is the one thing to act on. */
+    @Test fun aRunningSignInHidesTheRowsKeys() {
+        val source = SignInCli(codexIn = true)
+        show(source)
+        fun keys(shown: Boolean) {
+            listOf(ConnectTags.open("codex-host-default"), ProviderCliTags.signOut("codex-host-default")).forEach {
+                if (shown) rule.onNodeWithTag(it).assertExists() else rule.onNodeWithTag(it).assertDoesNotExist()
+            }
+            assertEquals(shown, rule.onAllNodes(hasText("Check"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        }
+        keys(true)
+        press(ConnectTags.open("codex-host-default"))
+        keys(false)
+        press(ProviderCliTags.CancelLogin)
+        keys(true)
+        source.start = "error"
+        press(ConnectTags.open("codex-host-default"))
+        keys(true)
+        source.start = "success"
+        press(ConnectTags.open("codex-host-default"))
+        keys(true)
     }
 
     @Test fun connectAccountsChoosesAProgramAndOpensItsPage() {
