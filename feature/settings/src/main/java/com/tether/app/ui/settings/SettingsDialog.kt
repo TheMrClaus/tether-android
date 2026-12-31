@@ -842,7 +842,9 @@ private fun RuntimeAccountsPanel(
         Box(Modifier.keepRuntimeDeskMounted(setupVisible)) { SharedSetupSection(sharedSetup, narrow, onOpenSync) }
     }
     if (RuntimeDeskEntities.AccountSync in mountedEntities) {
-        Box(Modifier.keepRuntimeDeskMounted(syncVisible)) { host.Sync() }
+        Box(Modifier.keepRuntimeDeskMounted(syncVisible)) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalSkillsInSharedSetup provides (sharedSetup?.skills != null)) { host.Sync() }
+        }
     }
     if (RuntimeDeskEntities.LimitsBalance in mountedEntities) {
         Box(Modifier.keepRuntimeDeskMounted(usageVisible)) {

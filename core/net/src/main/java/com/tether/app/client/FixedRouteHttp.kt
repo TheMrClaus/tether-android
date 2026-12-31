@@ -97,6 +97,8 @@ class FixedRouteHttp(
         once: Boolean = false,
         /** tth-7k0g: a second parameter, only with [query] (`/api/claude-setup/file?account=&file=`). */
         second: Pair<String, String>? = null,
+        /** One free name after [path], then a fixed word or nothing. Percent-encoded here as a single segment. */
+        named: Pair<String, String?>? = null,
     ): Outcome {
         val paired = when (authority) {
             FilesAuthority.SignedOut -> return Outcome.SignedOut
@@ -111,12 +113,20 @@ class FixedRouteHttp(
         // r2 (security F4): the helper itself refuses a path that is not plain segments (no dot
         // segment, escape, query, fragment or empty segment), whatever its caller passes.
         if (!PATH.matches(path)) return Outcome.NotBuilt(origin)
+        // A name that is a dot segment or empty would change which route is asked.
+        if (named != null && (named.first in setOf("", ".", "..") || named.second?.let { !PATH.matches("/$it") } == true)) return Outcome.NotBuilt(origin)
         val asked = listOfNotNull(query, second)
         if (asked.any { !QUERY_NAME.matches(it.first) }) return Outcome.NotBuilt(origin)
         // r2 (security F4): building and signing cannot throw past the caller (nothing is sent then).
         val request = try {
             val target = paired.origin.newBuilder().encodedPath(path).query(null).fragment(null)
                 .apply { asked.forEach { addQueryParameter(it.first, it.second) } }
+                .apply {
+                    if (named != null) {
+                        addPathSegment(named.first)
+                        named.second?.let { addPathSegment(it) }
+                    }
+                }
                 .build()
             val builder = paired.sign(
                 Request.Builder().url(target).header("Accept", "application/json").header("Cache-Control", "no-store"),
@@ -139,7 +149,7 @@ class FixedRouteHttp(
             request.method != method.name ||
             !sameOrigin(request.url, paired.origin) ||
             serverOrigin(request.url.toString()) != wanted ||
-            request.url.encodedPath != path ||
+            (if (named == null) request.url.encodedPath != path else request.url.pathSegments != path.drop(1).split('/') + listOfNotNull(named.first, named.second)) ||
             !queryIs(request.url, asked)
         ) {
             return Outcome.NotBuilt(origin)

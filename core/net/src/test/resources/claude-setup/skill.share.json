@@ -1,0 +1,94 @@
+{
+  "request": "POST /api/claude-setup/skills/:name/share",
+  "send": {
+    "accountId": "claude-work",
+    "rev": 0
+  },
+  "status": 200,
+  "body": {
+    "readable": true,
+    "skills": [
+      {
+        "name": "alpha",
+        "who": {
+          "all": true,
+          "except": []
+        },
+        "rev": 0
+      },
+      {
+        "name": "beta",
+        "who": {
+          "all": true,
+          "except": [
+            "claude-work"
+          ]
+        },
+        "rev": 1
+      },
+      {
+        "name": "mine",
+        "who": {
+          "all": true,
+          "except": []
+        },
+        "rev": 0
+      }
+    ],
+    "accounts": [
+      {
+        "id": "claude-default",
+        "state": "whole",
+        "skills": [
+          "alpha",
+          "beta",
+          "mine"
+        ],
+        "hand": [],
+        "problems": []
+      },
+      {
+        "id": "claude-work",
+        "state": "converted",
+        "skills": [
+          "alpha",
+          "mine"
+        ],
+        "hand": [
+          {
+            "name": "alpha",
+            "kind": "folder"
+          }
+        ],
+        "problems": [
+          {
+            "kind": "taken",
+            "name": "alpha"
+          }
+        ]
+      },
+      {
+        "id": "claude-old",
+        "state": "whole",
+        "skills": [
+          "alpha",
+          "beta",
+          "mine"
+        ],
+        "hand": [],
+        "problems": []
+      },
+      {
+        "id": "claude-ext",
+        "state": "external",
+        "skills": [
+          "alpha",
+          "beta",
+          "mine"
+        ],
+        "hand": [],
+        "problems": []
+      }
+    ]
+  }
+}

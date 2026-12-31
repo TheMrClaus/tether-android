@@ -324,6 +324,7 @@ internal fun SetupLeaveDialog(c: SharedSetupController) {
                 SetupKind.Own -> SetupText.accOwnIns
                 SetupKind.Rule -> SafeText.line(draft.name.ifEmpty { SetupText.ruleNew })
                 SetupKind.Agent -> SafeText.line(draft.name.ifEmpty { SetupAgentText.ruleNew })
+                SetupKind.Skill -> SafeText.line(draft.name)
             },
         ),
         footerContent = {
@@ -341,8 +342,8 @@ internal fun SetupLeaveDialog(c: SharedSetupController) {
 internal fun SetupSaveBar(c: SharedSetupController, draft: SetupDraft) {
     val view = c.shelf(draft.kind) ?: return
     val agent = draft.kind == SetupKind.Agent
-    val status = removedReason(draft, view)
-        ?: draft.refused?.takeIf { it is SetupRefusal.Bar || it is SetupRefusal.Failed }?.let { refusalText(it, agent) }
+    val status = removedReason(draft, view, c.skillNames)
+        ?: draft.refused?.takeIf { it is SetupRefusal.Bar || it is SetupRefusal.Failed }?.let { if (draft.kind == SetupKind.Skill) skillSaveRefusal(it) else refusalText(it, agent) }
         ?: (draft.status as? SetupStatus.Saved)?.let { if (it.done < it.total) SetupText.savePart(it.done, it.total) else SetupText.saveDone(it.done) }
         ?: (draft.status as? SetupStatus.UsedShared)?.let { used ->
             val account = view.accounts.firstOrNull { it.id == used.accountId }?.shownName() ?: used.accountId
@@ -434,7 +435,7 @@ private fun noteText(note: SetupTickNote, account: SetupAccount, agent: Boolean)
 }
 
 @Composable
-private fun TickRow(label: String, checked: Boolean, enabled: Boolean, tag: String, notes: List<String>, onChange: (Boolean) -> Unit) {
+internal fun TickRow(label: String, checked: Boolean, enabled: Boolean, tag: String, notes: List<String>, onChange: (Boolean) -> Unit) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     RowRule()
@@ -569,7 +570,7 @@ internal fun SetupBandKey(label: String, primary: Boolean = false, enabled: Bool
 
 /** A question that waits for him, in amber. */
 @Composable
-private fun Band(title: String, body: String, quote: String?, keys: @Composable () -> Unit) {
+internal fun Band(title: String, body: String, quote: String?, keys: @Composable () -> Unit) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val shape = RoundedCornerShape(10.dp)
