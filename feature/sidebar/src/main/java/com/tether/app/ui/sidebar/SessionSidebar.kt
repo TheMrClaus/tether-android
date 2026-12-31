@@ -569,6 +569,7 @@ private fun SidebarContent(
                 scope = reopenScope,
                 onOpenSheet = { archivedSheet = true },
                 onOpen = actions.onSelectSession,
+                compact = compact,
             )
         } else if (!view.attentionOn && view.archived.isNotEmpty()) {
             ArchivedGroup(

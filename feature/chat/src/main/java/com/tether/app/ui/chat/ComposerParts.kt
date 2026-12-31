@@ -896,7 +896,7 @@ internal fun queueRowKey(event: KeyEvent, focusManager: FocusManager, revert: ()
 }
 
 /** Spec §3.2: `.chat-queue-row { border-left: 2px solid var(--line-strong) }` (danger for a held row) over the well's 1px line. */
-private fun Modifier.queueEdge(color: Color): Modifier = drawWithContent {
+internal fun Modifier.queueEdge(color: Color): Modifier = drawWithContent {
     drawContent()
     drawRect(color, size = Size(2.dp.toPx(), size.height))
 }

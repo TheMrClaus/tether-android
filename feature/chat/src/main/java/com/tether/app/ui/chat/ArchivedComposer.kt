@@ -6,9 +6,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,6 +40,8 @@ import com.tether.app.client.ReopenOutcome
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.AgentSession
 import com.tether.app.protocol.model.QueuedMessage
+import com.tether.app.ui.components.tetherWell
+import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
 import kotlinx.coroutines.launch
@@ -96,7 +102,7 @@ internal fun ArchivedComposer(
         is ReopenOutcome.Opened -> null
         null -> refusal?.let { Archived.reason(it.code, session.provider) }
     }
-    Column(modifier.fillMaxWidth().testTag(ARCHIVED_BAR_TAG), verticalArrangement = Arrangement.spacedBy(t.css.spaceXs)) {
+    Column(modifier.fillMaxWidth().testTag(ARCHIVED_BAR_TAG), verticalArrangement = Arrangement.spacedBy(t.css.spaceSm)) {
         ArchivedQueue(queued, cannotReopen = session.readOnly || Archived.isRetired(session.provider) || !session.handedOffTo.isNullOrEmpty())
         KeptDrafts(session.id, queued, drafts)
         Text(tr("Archived. Read only."), style = type.body, color = t.ink)
@@ -133,7 +139,11 @@ internal fun ArchivedQueue(queued: List<QueuedMessage>, cannotReopen: Boolean) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     if (queued.isEmpty()) return
-    Column(Modifier.fillMaxWidth().heightIn(max = 176.dp).verticalScroll(rememberScrollState())) {
+    val shape = RoundedCornerShape(t.radiusMd)
+    Column(
+        Modifier.fillMaxWidth().heightIn(max = 176.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(t.css.spaceSm),
+    ) {
         Text(
             if (cannotReopen) tr("This chat is read only.") else tr("Reopen the chat to send or change this."),
             style = type.body,
@@ -141,10 +151,24 @@ internal fun ArchivedQueue(queued: List<QueuedMessage>, cannotReopen: Boolean) {
         )
         SelectionContainer {
             Column(verticalArrangement = Arrangement.spacedBy(t.css.spaceXs)) {
+                // The queue strip's row look (QueuedMessageRow), with the whole message and no X.
                 queued.forEach { message ->
-                    if (message.text.isNotEmpty()) Text(message.text, style = type.body, color = t.ink)
-                    // A message of only files is its file names.
-                    message.attachments?.forEach { Text(it.name, style = type.body, color = t.muted) }
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .tetherWell(t, shape)
+                            .queueEdge(t.lineStrong)
+                            .heightIn(min = 44.dp)
+                            .padding(horizontal = t.css.spaceSm, vertical = t.css.spaceSm),
+                        horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm),
+                    ) {
+                        Icon(TetherIcons.Clock, contentDescription = null, tint = t.muted, modifier = Modifier.padding(top = 4.dp).size(13.dp))
+                        Column(Modifier.weight(1f)) {
+                            if (message.text.isNotEmpty()) Text(message.text, style = type.body, color = t.ink)
+                            // A message of only files is its file names.
+                            message.attachments?.forEach { Text(it.name, style = type.body, color = t.muted) }
+                        }
+                    }
                 }
             }
         }

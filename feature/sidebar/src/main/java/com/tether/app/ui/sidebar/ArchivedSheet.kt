@@ -1,13 +1,22 @@
 package com.tether.app.ui.sidebar
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -20,9 +29,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -30,6 +45,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.tether.app.client.Archived
 import com.tether.app.client.ArchivedPage
@@ -39,7 +55,10 @@ import com.tether.app.client.ReopenOutcome
 import com.tether.app.protocol.helpers.Format
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.AgentSession
+import com.tether.app.ui.components.CssBorder
 import com.tether.app.ui.components.TetherSheet
+import com.tether.app.ui.components.cssSurface
+import com.tether.app.ui.icons.TetherIcons
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
 import kotlinx.coroutines.CoroutineScope
@@ -84,22 +103,40 @@ internal fun ArchivedEntry(
     onOpenSheet: () -> Unit,
     onOpen: (String) -> Unit,
     modifier: Modifier = Modifier,
+    compact: Boolean = true,
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val rows = remember(state.archivedSessions, state.query, state.harness, state.archivedTextHits, matched) { archivedSearchMatches(state, matched) }
-    Column(modifier.fillMaxWidth()) {
-        Text(
-            tr("Archived"),
-            style = css(type.ui, 0.875f, 600),
-            color = t.ink,
-            modifier = Modifier
+    // `.session-archived-group`: the line above, the archive icon and the chevron say this row opens something.
+    Column(
+        modifier
+            .padding(top = t.css.spaceXs)
+            .fillMaxWidth()
+            .drawBehind { drawRect(t.line, Offset.Zero, Size(size.width, 1.dp.toPx())) }
+            .padding(top = t.css.spaceXs),
+    ) {
+        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+        Row(
+            Modifier
                 .fillMaxWidth()
                 .heightIn(min = PhoneDrawer.Floor)
+                .semantics(mergeDescendants = true) { }
                 .clickable(role = Role.Button, onClick = onOpenSheet)
-                .padding(horizontal = t.css.spaceMd, vertical = t.css.spaceSm)
+                .padding(horizontal = if (compact) 0.dp else t.css.spaceMd)
                 .testTag(ArchivedTags.Entry),
-        )
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (compact) {
+                Box(Modifier.width(PhoneLook.Lead), contentAlignment = Alignment.Center) { SmallIcon(TetherIcons.Archive, t.muted, 18.dp) }
+            } else {
+                SmallIcon(TetherIcons.Archive, t.muted, 18.dp)
+            }
+            Spacer(Modifier.width(8.dp))
+            Text(tr("Archived"), style = css(type.ui, 0.875f, 600), color = t.ink)
+            Spacer(Modifier.weight(1f))
+            SmallIcon(TetherIcons.ChevronRight, t.faint, 16.dp, Modifier.padding(end = if (compact) 12.dp else 0.dp).rotate(if (rtl) 180f else 0f))
+        }
         if (rows.isNotEmpty()) {
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 220.dp)) {
                 items(rows, key = { it.id }) { session ->
@@ -109,11 +146,19 @@ internal fun ArchivedEntry(
                         if (session.handedOffTo.isNullOrEmpty() && Archived.barRefusal(session.provider, session.readOnly, null) == null) {
                             ReopenControl(session, source, scope, onOpen)
                         }
+                        ChatDivider()
                     }
                 }
             }
         }
     }
+}
+
+/** Ends one archived chat, so its reason and Reopen are not read as the next one's. */
+@Composable
+private fun ChatDivider() {
+    val t = LocalTetherTokens.current
+    Box(Modifier.fillMaxWidth().padding(top = t.css.spaceSm).height(1.dp).background(t.line))
 }
 
 /** Title, then folder and time; pressing it reads the chat. */
@@ -237,6 +282,8 @@ internal fun ArchivedSheetContent(
     }
 
     val label = tr("Search by title, folder or id")
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
     Column(
         modifier
             .fillMaxWidth()
@@ -257,15 +304,28 @@ internal fun ArchivedSheetContent(
             singleLine = true,
             textStyle = type.body.copy(color = t.ink),
             cursorBrush = SolidColor(t.violet),
+            interactionSource = interaction,
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 44.dp)
-                .padding(vertical = t.css.spaceSm)
                 .semantics { contentDescription = label }
                 .testTag(ArchivedTags.Search),
+            // The sidebar search's box (PhoneSearchBar).
             decorationBox = { field ->
-                if (query.isEmpty()) Text(label, style = type.body, color = t.faint)
-                field()
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = PhoneDrawer.Floor)
+                        .cssSurface(RoundedCornerShape(8.dp), t.mineralDeep, CssBorder(if (focused) 2.dp else 1.dp, if (focused) t.violet else t.line))
+                        .padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SmallIcon(TetherIcons.Search, t.faint, 15.dp)
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                        if (query.isEmpty()) Text(label, style = type.body, color = t.faint)
+                        field()
+                    }
+                }
             },
         )
         LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false)) {
@@ -287,6 +347,7 @@ internal fun ArchivedSheetContent(
                             TextButton(onClick = { onOpen(successor) }) { Text(tr("Open the session that took over")) }
                         }
                     }
+                    ChatDivider()
                 }
             }
             item {

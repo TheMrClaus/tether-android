@@ -78,6 +78,10 @@ class ArchivedChatScreenshotTest(private val skin: TetherSkin) {
                 put("queueId", "q1")
                 put("text", "Then fix the snapshot test and rerun only that suite.")
             },
+            ev("queued_message_added", null, ts = ComposerFixtures.T_START) {
+                put("queueId", "q2")
+                put("text", "After that, write the release note.")
+            },
         ),
     )
 

@@ -9,7 +9,7 @@ internal fun PtTable.ptBrNet() {
     text("Archived. Read only.", "Arquivada. Somente leitura.")
     text("Reopen", "Reabrir")
     text("Reopening…", "Reabrindo…")
-    text("Open the session that took over", "Abrir a sessão que assumiu")
+    text("Open the session that took over", "Abrir a sessão que assumiu a conversa")
     text("Its folder is gone, so you can read this chat but not continue it.", "A pasta não existe mais. Você pode ler esta conversa, mas não continuá-la.")
     text("This chat was handed off; continue in the session that took it over.", "Esta conversa foi transferida. Continue na sessão que a assumiu.")
     text("Its worktree is still being cleaned up. Try again when that has finished.", "A worktree ainda está sendo limpa. Tente de novo quando terminar.")
