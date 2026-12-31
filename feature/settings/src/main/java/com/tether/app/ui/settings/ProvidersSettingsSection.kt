@@ -1604,14 +1604,15 @@ internal fun ProviderAccountRow(
     }
 
     if (login != null && login.status != "idle") {
-        AccountBand { LoginSteps(entry, account, login, controller, form, opener, onCopy) }
+        AccountBand { LoginSteps(entry.id, entry.label, account.id, login, controller, form, opener, onCopy) }
     }
 }
 
 @Composable
-private fun LoginSteps(
-    entry: ProviderCliEntry,
-    account: ProviderCliAccount,
+internal fun LoginSteps(
+    provider: String,
+    providerLabel: String,
+    accountId: String,
     login: ProviderCliLoginState,
     controller: ProviderCliController,
     form: ProviderCliForm,
@@ -1620,17 +1621,17 @@ private fun LoginSteps(
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    val multi = connectsServices(entry.id)
-    val service = controller.loginServices["${entry.id}:${account.id}"].takeIf { multi }
+    val multi = connectsServices(provider)
+    val service = controller.loginServices["${provider}:${accountId}"].takeIf { multi }
     val open = login.status != "error" && login.status != "success"
     if (service != null) {
         Text(
-            tr("Sign {provider} in to {service}", "provider" to SafeText.line(entry.label), "service" to serviceName(entry.id, service, false)),
+            tr("Sign {provider} in to {service}", "provider" to SafeText.line(providerLabel), "service" to serviceName(provider, service, false)),
             color = t.ink,
             style = settingsText(type.ui, 13.44f, 650),
             modifier = Modifier.semantics { heading() },
         )
-        if (login.status != "success") serviceNotes(entry.id, SafeText.line(entry.label), service.id).forEach { InfoNote(it) }
+        if (login.status != "success") serviceNotes(provider, SafeText.line(providerLabel), service.id).forEach { InfoNote(it) }
     }
     if (login.status == "pending-url") {
         Row(
@@ -1640,6 +1641,25 @@ private fun LoginSteps(
         ) {
             Icon(TetherIcons.Loader, contentDescription = null, tint = t.muted, modifier = Modifier.size(13.dp).spinning(true))
             InfoNote(LOGIN_STARTING)
+        }
+    }
+    // The instruction first, then the code, then the link: on a phone the reader leaves this screen with the link.
+    if (open && login.detail != null) {
+        InfoNote(
+            SafeText.line(if (multi) signInLine(login) else login.detail.orEmpty()),
+            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    }
+    login.userCode?.takeIf { open }?.let { code ->
+        val shape = RoundedCornerShape(8.dp)
+        FlowRow(
+            modifier = Modifier.clip(shape).background(t.graphite).border(1.dp, t.line, shape).padding(horizontal = 13.dp, vertical = 8.2.dp),
+            horizontalArrangement = Arrangement.spacedBy(9.6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(SafeText.line(code), color = t.white, style = settingsText(type.mono, 16f, 700, trackingEm = 0.08f))
+            CopyKey(tr("Copy code"), code, onCopy)
         }
     }
     // The repo's link rule (ClaudeLoginLink): only what a browser opens, its host drawn.
@@ -1670,7 +1690,7 @@ private fun LoginSteps(
                 CopyKey(tr("Copy link"), url, onCopy)
             }
             ProviderKey(
-                onClick = { controller.cancelLogin(entry.id, account.id) },
+                onClick = { controller.cancelLogin(provider, accountId) },
                 label = tr("Cancel"),
                 icon = TetherIcons.X,
                 modifier = Modifier.testTag(ProviderCliTags.CancelLogin),
@@ -1678,32 +1698,14 @@ private fun LoginSteps(
         }
     }
     if (unopened && link != null) ErrorNote(if (link.web) ClaudeAccountsCopy.LINK_UNOPENED else ClaudeAccountsCopy.LINK_UNOPENED_APP)
-    login.userCode?.takeIf { open }?.let { code ->
-        val shape = RoundedCornerShape(8.dp)
-        FlowRow(
-            modifier = Modifier.clip(shape).background(t.graphite).border(1.dp, t.line, shape).padding(horizontal = 13.dp, vertical = 8.2.dp),
-            horizontalArrangement = Arrangement.spacedBy(9.6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(SafeText.line(code), color = t.white, style = settingsText(type.mono, 16f, 700, trackingEm = 0.08f))
-            CopyKey(tr("Copy code"), code, onCopy)
-        }
-    }
-    if (open && login.detail != null) {
-        InfoNote(
-            SafeText.line(if (multi) signInLine(login) else login.detail.orEmpty()),
-            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        )
-    }
     if (login.status == "awaiting-code") {
-        val code = form.codes[account.id].orEmpty()
+        val code = form.codes[accountId].orEmpty()
         SubmitRow(
             field = {
                 ProviderInput(
                     tr("Authorization code"),
                     code,
-                    { form.codes[account.id] = it },
+                    { form.codes[accountId] = it },
                     if (multi) tr("Paste the code or address…") else tr("Paste authorization code…"),
                     autoCorrect = false,
                     showLabel = false,
@@ -1711,7 +1713,7 @@ private fun LoginSteps(
             },
         ) {
             ProviderKey(
-                onClick = { controller.submitLoginCode(entry.id, account.id, code.trim()) },
+                onClick = { controller.submitLoginCode(provider, accountId, code.trim()) },
                 enabled = code.isNotBlank(),
                 tone = KeyTone.Primary,
                 label = tr("Submit code"),
@@ -1733,7 +1735,7 @@ private fun LoginSteps(
     if (service != null && login.status == "error") {
         KeyRow {
             ProviderKey(
-                onClick = { controller.cancelLogin(entry.id, account.id) { controller.openConnect(form, account.id) } },
+                onClick = { controller.cancelLogin(provider, accountId) { controller.openConnect(form, accountId) } },
                 label = tr("Choose another service"),
                 modifier = Modifier.testTag(ProviderCliTags.ChooseAnother),
             )

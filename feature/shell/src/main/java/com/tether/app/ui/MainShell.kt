@@ -449,6 +449,11 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
         settingsRouteRequest += 1
         settingsOpen = true
     }
+    val signedOutNotices = rememberSignedOutNotices(vm.client) { route ->
+        settingsRoute = route
+        settingsRouteRequest += 1
+        settingsOpen = true
+    }
     val sessionControls by vm.client.sessionControls.collectAsStateWithLifecycle()
     val openUsagePage: () -> Unit = {
         shell.closeDrawer()
@@ -828,6 +833,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                         com.tether.app.ui.chat.LocalNewSince provides newSince,
                         LocalTranscriptScrollStore provides transcriptScroll,
                         LocalWorkspaceFileOpener provides fileLinks,
+                        com.tether.app.ui.chat.LocalSignedOutNotices provides signedOutNotices,
                         com.tether.app.ui.chat.LocalToolMediaSaver provides mediaSaver,
                         com.tether.app.ui.chat.LocalProposalActions provides com.tether.app.ui.chat.rememberProposalActions(vm, session?.id, proposalOptions),
                     ) {

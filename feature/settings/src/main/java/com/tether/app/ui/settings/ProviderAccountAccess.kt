@@ -6,14 +6,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -22,9 +20,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tether.app.client.ProviderCliEntry
-import com.tether.app.client.TetherClient
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.ui.components.KeyClasses
 import com.tether.app.ui.components.TetherKey
@@ -239,38 +235,4 @@ internal fun ClaudeProfileWithoutSignIn(narrow: Boolean, onConnect: () -> Unit) 
             TetherKey(onClick = onConnect, classes = KeyClasses.ButtonSecondary, label = tr("Connect accounts"))
         }
     }
-}
-
-/**
- * "Sign in to <provider>, <account>" for a place outside Settings (a chat's banner, W149 A2): that one account's row, with the
- * link, the code and Sign out, on the controller Settings uses. [provider] and [accountId] as the event's `signIn` names them.
- * Not for Claude. Call it from a composable of its own (a sheet or dialog), never inside the chat screen's body.
- */
-@Composable
-fun ProviderSignIn(
-    client: TetherClient,
-    provider: String,
-    accountId: String,
-    narrow: Boolean,
-    onSignedIn: () -> Unit = {},
-    onOpenProvider: (() -> Unit)? = null,
-) {
-    val context = LocalContext.current
-    val opener = remember(context) { LoginLinkOpener.browser(context) }
-    val vm = androidx.lifecycle.viewmodel.compose.viewModel(key = PROVIDER_CLI_VIEW_MODEL_KEY) {
-        ProviderCliViewModel(client.providerCli, GitHubConnectionViewModel.identityOf(client), GitHubConnectionViewModel.identitiesOf(client))
-    }
-    val protocol by client.serverProtocolVersion.collectAsStateWithLifecycle()
-    val controller = vm.controller
-    LaunchedEffect(controller) { controller.load() }
-    ProviderAccountAccessList(
-        binding = ProviderCliBinding(controller, opener, protocol),
-        provider = provider,
-        label = provider,
-        narrow = narrow,
-        accountId = accountId,
-        only = true,
-        onOpenProvider = onOpenProvider,
-        onSignedIn = { onSignedIn() },
-    )
 }

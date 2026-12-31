@@ -66,7 +66,7 @@ private fun overviewJson(codexIn: Boolean) = ProviderCliJson.overview(
     ).jsonObject,
 )!!
 
-private class SignInCli(var codexIn: Boolean = false, var start: String = "awaiting-code") : ProviderCliSource by ProviderCliSource.Unavailable {
+internal class SignInCli(var codexIn: Boolean = false, var start: String = "awaiting-code") : ProviderCliSource by ProviderCliSource.Unavailable {
     val calls = mutableListOf<String>()
 
     private fun login(status: String) = ProviderCliLoginState(
@@ -93,7 +93,7 @@ private class SignInCli(var codexIn: Boolean = false, var start: String = "await
     }
 }
 
-private fun controller(source: ProviderCliSource) =
+internal fun signInController(source: ProviderCliSource) =
     ProviderCliController(source, ORIGIN, CoroutineScope(Dispatchers.Unconfined)) { 1_800_000_000_000L }.also { it.load() }
 
 class AccountsSignInProjectionTest {
@@ -116,7 +116,7 @@ class AccountsSignInProjectionTest {
     }
 
     @Test fun aPageThatLeavesDoesNotStopAnotherPagesWatch() {
-        val c = controller(SignInCli())
+        val c = signInController(SignInCli())
         val codex = c.overview!!.providers.first()
         c.accessForm(codex).codes["codex-host-default"] = "abc"
         // Another program's page on Providers keeps Accounts' form.
@@ -134,7 +134,7 @@ class AccountsSignInTest : SettingsShotBase() {
         store.seed(PreferenceKeys.THEME_MODE to skin.mode.id)
         val stored = runBlocking { store.prefs.preferences.first() }
         val state = SettingsDialogState(SettingsTab.General, GeneralDraft.of(stored), RuntimeDeskRoute(RuntimeDeskDestinations.Accounts, entity, RuntimeDeskLevel.Detail))
-        val c = controller(source)
+        val c = signInController(source)
         rule.mainClock.autoAdvance = false
         grantNotificationPermission()
         rule.setContent {
@@ -219,7 +219,7 @@ class AccountsSignInTest : SettingsShotBase() {
     /** The composable a chat's banner uses: one account, and a word when its sign-in is done. */
     @Test fun oneAccountAloneReportsItsSignIn() {
         val source = SignInCli(start = "success")
-        val c = controller(source)
+        val c = signInController(source)
         val done = mutableListOf<String>()
         rule.setContent {
             TetherTheme(ThemeMode.Light, VisualStyle.LiquidGlass) {

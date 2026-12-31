@@ -214,7 +214,13 @@ class ProviderCliController(
         ProviderCliForm(entry.id, "oauth", entry.defaultApiKeyVar.orEmpty(), "")
     }
 
+    /** The pasted-code field of a chat's own sign-in steps ([ChatSignIn]), one per program. */
+    private val chatForms = mutableMapOf<String, ProviderCliForm>()
+
+    fun chatForm(provider: String): ProviderCliForm = chatForms.getOrPut(provider) { ProviderCliForm(provider, "oauth", "", "") }
+
     private fun forgetCode(provider: String, accountId: String) {
+        chatForms[provider]?.codes?.remove(accountId)
         openForm?.codes?.remove(accountId)
         accessForms[provider]?.codes?.remove(accountId)
     }
@@ -772,6 +778,7 @@ class ProviderCliController(
         loginPollJobs.clear()
         openForm = null
         accessForms.clear()
+        chatForms.clear()
         job.cancel()
     }
 
@@ -789,6 +796,8 @@ internal class ProviderCliViewModel(
     identities: Flow<GitHubIdentity>,
 ) : ViewModel() {
     private var current = initial
+    /** What each chat's signed-out notice holds, by session: kept over rotation and a switch of chats, not over process death. */
+    val chatNotices = mutableStateMapOf<String, ChatNotice>()
     var controller: ProviderCliController by mutableStateOf(ProviderCliController(source, initial.origin, viewModelScope))
         private set
 
@@ -798,6 +807,7 @@ internal class ProviderCliViewModel(
                 if (identity == current) return@collect
                 current = identity
                 controller.close()
+                chatNotices.clear()
                 controller = ProviderCliController(source, identity.origin, viewModelScope)
             }
         }

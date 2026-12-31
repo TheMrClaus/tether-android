@@ -140,6 +140,8 @@ internal class ChatRowsInputs(
     val restartLive: Boolean? = null,
     /** w105: the new-since mark of the session shown; null = none. */
     val newSince: com.tether.app.protocol.helpers.NewSinceDivider.Mark? = null,
+    /** W149: the chat has the signed-out row; null = no. */
+    val signedOut: SignedOutRow? = null,
 )
 
 internal fun deriveChatRows(i: ChatRowsInputs, toggles: Map<String, GroupToggle>): ChatRows {
@@ -152,7 +154,7 @@ internal fun deriveChatRows(i: ChatRowsInputs, toggles: Map<String, GroupToggle>
             if (toggle != null && toggle.default != default) reads.add(ToggleRead(key, default))
             if (toggle == null || toggle.default != default) default else toggle.open
         },
-        i.showApprovals, i.consentSessionId, i.handedOffFrom, i.handoverV151, i.proposalCard, i.restartLive, i.newSince,
+        i.showApprovals, i.consentSessionId, i.handedOffFrom, i.handoverV151, i.proposalCard, i.restartLive, i.newSince, i.signedOut,
     )
     return ChatRows(items, TimelineModel.points(i.tree), reads, touchedFilesOf(cardTree(i.projection, i.tree)))
 }
