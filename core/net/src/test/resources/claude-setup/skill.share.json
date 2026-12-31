@@ -44,6 +44,11 @@
           "beta",
           "mine"
         ],
+        "has": [
+          "alpha",
+          "beta",
+          "mine"
+        ],
         "hand": [],
         "problems": []
       },
@@ -52,6 +57,9 @@
         "state": "converted",
         "skills": [
           "alpha",
+          "mine"
+        ],
+        "has": [
           "mine"
         ],
         "hand": [
@@ -75,6 +83,11 @@
           "beta",
           "mine"
         ],
+        "has": [
+          "alpha",
+          "beta",
+          "mine"
+        ],
         "hand": [],
         "problems": []
       },
@@ -86,6 +99,7 @@
           "beta",
           "mine"
         ],
+        "has": [],
         "hand": [],
         "problems": []
       }

@@ -40,6 +40,10 @@
           "alpha",
           "beta"
         ],
+        "has": [
+          "alpha",
+          "beta"
+        ],
         "hand": [],
         "problems": []
       },
@@ -49,6 +53,9 @@
         "skills": [
           "alpha"
         ],
+        "has": [
+          "alpha"
+        ],
         "hand": [],
         "problems": []
       },
@@ -56,6 +63,10 @@
         "id": "claude-old",
         "state": "whole",
         "skills": [
+          "alpha",
+          "beta"
+        ],
+        "has": [
           "alpha",
           "beta"
         ],
@@ -69,6 +80,7 @@
           "alpha",
           "beta"
         ],
+        "has": [],
         "hand": [],
         "problems": []
       }

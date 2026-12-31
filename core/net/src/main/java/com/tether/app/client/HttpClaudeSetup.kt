@@ -22,7 +22,6 @@ private const val TIMEOUT_MS = 30_000L
 private val ID = Regex("^[A-Za-z0-9_-]{1,128}$")
 
 private const val AGENTS = "$ROOT/agents"
-private const val SKILLS = "$ROOT/skills"
 
 @Serializable private data class AgentText(val agent: SetupRule, val text: String)
 @Serializable private data class AgentSaved(val agent: SetupRule)
@@ -107,7 +106,7 @@ class HttpClaudeSetup(http: OkHttpClient, private val authority: () -> FilesAuth
         }
     }
 
-    override suspend fun skills(origin: String) = get(origin, SKILLS, SetupSkills.serializer())
+    override suspend fun skills(origin: String) = get(origin, FixedRouteHttp.SKILLS_PATH, SetupSkills.serializer())
 
     override suspend fun saveSkill(origin: String, name: String, rev: Int, who: SetupWho) =
         skill(origin, FixedRouteHttp.Method.PUT, name, null) {
@@ -130,7 +129,10 @@ class HttpClaudeSetup(http: OkHttpClient, private val authority: () -> FilesAuth
 
     /** A skill's name is a folder's: it travels as one encoded path segment. */
     private suspend fun skill(origin: String, method: FixedRouteHttp.Method, name: String, tail: String?, fields: JsonObjectBuilder.() -> Unit) =
-        answer(route.call(authority(), origin, method, SKILLS, buildJsonObject(fields), once = true, named = name to tail), SetupSkills.serializer())
+        answer(
+            route.call(authority(), origin, method, FixedRouteHttp.SKILLS_PATH, buildJsonObject(fields), once = true, skill = name to tail),
+            SetupSkills.serializer(),
+        )
 
     override suspend fun agents(origin: String) = get(origin, AGENTS, SetupAgentList.serializer())
 

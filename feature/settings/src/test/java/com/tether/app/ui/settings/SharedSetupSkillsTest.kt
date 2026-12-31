@@ -26,8 +26,10 @@ private val VIEW = SetupView(1, 65536, ACCOUNTS, emptyList(), instructions = Set
 
 private fun reply(
     skills: List<SetupSkill> = listOf(SetupSkill("alpha", SetupWho.everyone())),
-    work: SetupSkillAccount = SetupSkillAccount(WORK, "converted", listOf("alpha")),
-) = SetupSkills(true, skills, listOf(SetupSkillAccount(HOME, "whole", skills.map { it.name }), work))
+    work: SetupSkillAccount = SetupSkillAccount(WORK, "converted", listOf("alpha"), has = listOf("alpha")),
+) = SetupSkills(true, skills, listOf(SetupSkillAccount(HOME, "whole", skills.map { it.name }, has = skills.map { it.name }), work))
+
+private data class Held(val state: String, val has: Boolean, val problems: List<SetupSkillProblem>, val ticked: Boolean, val expected: SetupSkillHold)
 
 /** The skill routes: what was asked, and the answers a test lines up. */
 private class SkillSetup(var list: SetupAnswer<SetupSkills>) : ClaudeSetupApi by ClaudeSetupApi.Unavailable {
@@ -48,15 +50,67 @@ private class SkillSetup(var list: SetupAnswer<SetupSkills>) : ClaudeSetupApi by
 private fun controllerOf(api: ClaudeSetupApi) = SharedSetupController(api, ORIGIN, CoroutineScope(Dispatchers.Unconfined)).also { it.refresh() }
 
 class SharedSetupSkillsTest {
-    @Test fun aSkillThatDidNotArriveIsNeverSaidToBeForAll() {
-        val everyone = SetupWho.everyone()
-        fun end(work: SetupSkillAccount) = skillEnd("alpha", everyone, ACCOUNTS, reply(work = work))
-        assertNull(end(SetupSkillAccount(WORK, "converted", listOf("alpha"))))
-        assertEquals(SetupWhoEnd.Choose(1), end(SetupSkillAccount(WORK, "converted", problems = listOf(SetupSkillProblem("taken", "alpha")))))
-        assertEquals(SetupWhoEnd.Problem(1), end(SetupSkillAccount(WORK, "converted", problems = listOf(SetupSkillProblem("blocked")))))
-        assertEquals(SetupWhoEnd.Own(1), end(SetupSkillAccount(WORK, "own")))
-        assertNull(end(SetupSkillAccount(WORK, "own", left = listOf("alpha"))))
-        assertEquals(SetupStatus.Saved(1, 2), skillCount("alpha", everyone, ACCOUNTS, reply(work = SetupSkillAccount(WORK, "converted", problems = listOf(SetupSkillProblem("failed", "alpha"))))))
+    // The web's table (tests/shared-setup-ui.test.mjs), row for row.
+    @Test fun whoReallyHasASkillOverEveryStateAnAccountCanBeIn() {
+        val taken = listOf(SetupSkillProblem("taken", "alpha"))
+        val blocked = listOf(SetupSkillProblem("blocked"))
+        val table = listOf(
+            Held("whole", true, emptyList(), true, SetupSkillHold.Has),
+            Held("converted", true, emptyList(), true, SetupSkillHold.Has),
+            Held("own", true, emptyList(), true, SetupSkillHold.Has),
+            Held("foreign", true, emptyList(), true, SetupSkillHold.Has),
+            Held("whole", true, blocked, true, SetupSkillHold.Has),
+            Held("converted", true, blocked, true, SetupSkillHold.Has),
+            Held("converted", false, blocked, true, SetupSkillHold.Missed),
+            Held("converted", false, listOf(SetupSkillProblem("failed", "alpha")), true, SetupSkillHold.Missed),
+            Held("none", false, emptyList(), true, SetupSkillHold.Missed),
+            Held("own", false, emptyList(), true, SetupSkillHold.Own),
+            Held("foreign", false, emptyList(), true, SetupSkillHold.Own),
+            Held("own", false, taken, true, SetupSkillHold.Choose),
+            Held("converted", false, taken, true, SetupSkillHold.Choose),
+            Held("whole", true, listOf(SetupSkillProblem("same-name", "alpha")), true, SetupSkillHold.Choose),
+            Held("converted", true, listOf(SetupSkillProblem("taken", "beta")), true, SetupSkillHold.Has),
+            Held("whole", true, emptyList(), false, SetupSkillHold.Not),
+            Held("own", false, taken, false, SetupSkillHold.Not),
+        )
+        val account = ACCOUNTS.first()
+        for (row in table) {
+            val held = SetupSkillAccount(account.id, row.state, has = if (row.has) listOf("alpha") else emptyList(), problems = row.problems)
+            val list = SetupSkills(true, emptyList(), listOf(held))
+            val who = if (row.ticked) SetupWho.everyone() else SetupWho.everyone(listOf(account.id))
+            val said = row.toString()
+            assertEquals(said, row.expected, skillHold("alpha", who, account.id, list))
+            val count = SetupStatus.Saved(if (row.expected == SetupSkillHold.Has) 1 else 0, if (row.ticked) 1 else 0)
+            assertEquals(said, count, skillCount("alpha", who, listOf(account), list))
+            val end = when (row.expected) {
+                SetupSkillHold.Choose -> SetupWhoEnd.Choose(1)
+                SetupSkillHold.Missed -> SetupWhoEnd.Problem(1)
+                SetupSkillHold.Own -> SetupWhoEnd.Own(1)
+                else -> null
+            }
+            assertEquals(said, end, skillEnd("alpha", who, listOf(account), list))
+        }
+    }
+
+    @Test fun theTickNoteSaysTheFolderFirstThenWhatDidNotArrive() {
+        fun note(work: SetupSkillAccount) = skillTickNote("alpha", SetupWho.everyone(), WORK, reply(work = work))
+        assertNull(note(SetupSkillAccount(WORK, "converted", has = listOf("alpha"))))
+        assertEquals("This account has no skills folder, so no shared skill reaches it.", note(SetupSkillAccount(WORK, "none")))
+        assertEquals("A shared skill has the same name.", note(SetupSkillAccount(WORK, "converted", problems = listOf(SetupSkillProblem("taken", "alpha")))))
+        assertEquals("Tether could not finish a step in this account's skills folder.", note(SetupSkillAccount(WORK, "converted")))
+    }
+
+    @Test fun aShareThatLeavesAnAccountOutIsNotSaidToBeForAll() {
+        val api = SkillSetup(SetupAnswer.Ok(reply()))
+        api.answers += SetupAnswer.Ok(
+            reply(
+                listOf(SetupSkill("alpha", SetupWho.everyone()), SetupSkill("mine", SetupWho.everyone())),
+                work = SetupSkillAccount(WORK, "none"),
+            ),
+        )
+        val setup = controllerOf(api)
+        setup.shareSkill(WORK, "mine")
+        assertEquals(SetupStatus.SkillShared("mine", true), setup.notice)
     }
 
     @Test fun theWhoLineNamesTheAccounts() {

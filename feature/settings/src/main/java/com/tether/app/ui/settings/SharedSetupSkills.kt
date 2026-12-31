@@ -69,14 +69,28 @@ internal fun skillWhoText(who: SetupWho, accounts: List<SetupAccount>): String {
     }
 }
 
-/** A ticked skill that did not arrive, in the Agents page's words. Null: every ticked account has it. */
+internal enum class SetupSkillHold { Has, Not, Choose, Missed, Own }
+
+/**
+ * Does this account really have the skill? Every row, note and sentence about it asks here. Not: unticked. Choose:
+ * the name is also his. Own: his own folder or link, which does not lead to it. Missed: it did not arrive.
+ */
+internal fun skillHold(name: String, who: SetupWho, id: String, reply: SetupSkills): SetupSkillHold {
+    if (!who.includes(id)) return SetupSkillHold.Not
+    val view = reply.accounts.firstOrNull { it.id == id }
+    if (view?.problems.orEmpty().any { it.name == name && (it.kind == "taken" || it.kind == "same-name") }) return SetupSkillHold.Choose
+    if (view != null && name in view.has) return SetupSkillHold.Has
+    return if (view?.state == "own" || view?.state == "foreign") SetupSkillHold.Own else SetupSkillHold.Missed
+}
+
+/** A ticked skill that not every account has, in the Agents page's words. Null: every ticked account has it. */
 internal fun skillEnd(name: String, who: SetupWho, accounts: List<SetupAccount>, reply: SetupSkills): SetupWhoEnd? {
-    val views = reach(who, accounts).mapNotNull { account -> reply.accounts.firstOrNull { it.id == account.id } }
-    val choose = views.count { view -> view.problems.any { it.name == name && (it.kind == "taken" || it.kind == "same-name") } }
+    val holds = reach(who, accounts).map { skillHold(name, who, it.id, reply) }
+    val choose = holds.count { it == SetupSkillHold.Choose }
     if (choose > 0) return SetupWhoEnd.Choose(choose)
-    val problem = views.count { view -> view.state == "none" || view.problems.any { (it.name == name && it.kind == "failed") || it.name == null } }
-    if (problem > 0) return SetupWhoEnd.Problem(problem)
-    val own = views.count { (it.state == "own" || it.state == "foreign") && name !in it.left.orEmpty() }
+    val missed = holds.count { it == SetupSkillHold.Missed }
+    if (missed > 0) return SetupWhoEnd.Problem(missed)
+    val own = holds.count { it == SetupSkillHold.Own }
     return if (own > 0) SetupWhoEnd.Own(own) else null
 }
 
@@ -84,14 +98,24 @@ internal fun skillEnd(name: String, who: SetupWho, accounts: List<SetupAccount>,
 internal fun keptReaching(before: SetupWho, after: SetupWho, accounts: List<SetupAccount>, reply: SetupSkills): List<SetupAccount> =
     losing(before, after, accounts).filter { account -> reply.accounts.firstOrNull { it.id == account.id }?.state == "whole" }
 
-/** How a save of one skill went: an account with a problem about it, or about its folder, did not get there. */
+/** How a save of one skill went: of the ticked accounts, those that have it. */
 internal fun skillCount(name: String, who: SetupWho, accounts: List<SetupAccount>, reply: SetupSkills): SetupStatus.Saved {
     val got = reach(who, accounts)
-    val failed = got.count { account ->
-        reply.accounts.firstOrNull { it.id == account.id }?.problems.orEmpty().any { it.name == null || it.name == name }
-    }
-    return SetupStatus.Saved(got.size - failed, got.size)
+    return SetupStatus.Saved(got.count { skillHold(name, who, it.id, reply) == SetupSkillHold.Has }, got.size)
 }
+
+/** Who page, under one account's tick: his folder first; else what the saved ticks have not brought there. */
+internal fun skillTickNote(name: String, saved: SetupWho, id: String, reply: SetupSkills): String? =
+    when (reply.accounts.firstOrNull { it.id == id }?.state) {
+        "own" -> SetupSkillText.ownFolder
+        "foreign" -> SetupSkillText.foreign
+        "none" -> SetupSkillText.accNone
+        else -> when (skillHold(name, saved, id, reply)) {
+            SetupSkillHold.Choose -> SetupSkillText.accTakenName
+            SetupSkillHold.Missed -> SetupSkillText.accFailed
+            else -> null
+        }
+    }
 
 /** The `rev` a share or a choice of [name] carries: 0 when it never had ticks. */
 internal fun skillRev(reply: SetupSkills, name: String): Int = reply.skills.firstOrNull { it.name == name }?.rev ?: 0
@@ -113,12 +137,11 @@ internal fun skillSetup(reply: SetupSkills, id: String): SetupSkillSetup? {
     // Only a shared skill's name can be answered.
     val (questions, faults) = account.problems.partition { (it.kind == "taken" || it.kind == "same-name") && it.name in listed }
     val asked = questions.map { it.name }.toSet()
-    // A folder of his own, a link or none gets no new shared skill, whatever the ticks say.
-    val reached = account.state == "whole" || account.state == "converted"
     val only = account.hand.filter { it.kind != "ours" }.map {
         SetupSkillOnly(it.name, it.kind, it.name in listed, reply.readable && it.kind == "folder" && it.name !in listed && !it.name.startsWith("."))
     }
-    val shared = if (reached) reply.skills.filter { it.name in account.skills && it.name !in asked }.sortedBy { it.name.lowercase() } else emptyList()
+    val shared = reply.skills.filter { it.name !in asked && skillHold(it.name, it.who, id, reply) == SetupSkillHold.Has }
+        .sortedBy { it.name.lowercase() }
     return SetupSkillSetup(account.state, shared, only, questions, faults)
 }
 
@@ -325,13 +348,7 @@ internal fun SetupSkillPage(c: SharedSetupController, draft: SetupDraft, shelf: 
                             SetupTickNote.Hidden -> SetupSkillText.hidden(name)
                             else -> null
                         }
-                    } + listOfNotNull(
-                        when (reply.accounts.firstOrNull { it.id == account.id }?.state) {
-                            "own" -> SetupSkillText.ownFolder
-                            "foreign" -> SetupSkillText.foreign
-                            else -> null
-                        },
-                    )
+                    } + listOfNotNull(skillTickNote(draft.id.orEmpty(), draft.base.who, account.id, reply))
                     TickRow(name, tick.checked, !tick.locked, SetupRuleTags.tick(account.id), notes) { on -> c.edit { it.copy(who = tick(it.who, account.id, on)) } }
                 }
                 TickRow(SetupText.ruleLater, draft.who.all, true, SetupRuleTags.tick("later"), emptyList()) { on ->

@@ -47,6 +47,11 @@
           "beta",
           "mine"
         ],
+        "has": [
+          "alpha",
+          "beta",
+          "mine"
+        ],
         "hand": [],
         "problems": []
       },
@@ -54,6 +59,9 @@
         "id": "claude-work",
         "state": "converted",
         "skills": [
+          "mine"
+        ],
+        "has": [
           "mine"
         ],
         "hand": [
@@ -72,6 +80,11 @@
           "beta",
           "mine"
         ],
+        "has": [
+          "alpha",
+          "beta",
+          "mine"
+        ],
         "hand": [],
         "problems": []
       },
@@ -83,6 +96,7 @@
           "beta",
           "mine"
         ],
+        "has": [],
         "hand": [],
         "problems": []
       }

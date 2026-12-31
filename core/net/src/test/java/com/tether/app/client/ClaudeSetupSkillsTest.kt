@@ -7,7 +7,6 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -56,7 +55,8 @@ class ClaudeSetupSkillsTest {
         assertEquals("converted", work.state)
         assertEquals(listOf("alpha" to "folder", "mine" to "folder"), work.hand.map { it.name to it.kind })
         assertEquals("taken", work.problems.single().kind)
-        assertNull(work.left)
+        assertEquals(emptyList<String>(), work.has)
+        assertEquals(listOf("alpha", "beta"), list.accounts.first().has)
     }
 
     @Test fun aSaveAShareAndAChoiceAreSentAsTheExamplesSay() = runBlocking {
@@ -71,14 +71,31 @@ class ClaudeSetupSkillsTest {
         sent("POST", "/api/claude-setup/skills/alpha/choice", example("skill.choice")["send"].toString())
     }
 
-    @Test fun aNameIsOneEncodedSegment() = runBlocking {
-        answer("skill.save")
-        ok(api.saveSkill(origin, "my skill/v1.2", 1, SetupWho.everyone()))
-        sent("PUT", "/api/claude-setup/skills/my%20skill%2Fv1.2")
+    @Test fun aNameLeavesAsOneSegmentOfItsOwnRoute() = runBlocking {
+        val table = listOf(
+            "my skill v1.2" to "my%20skill%20v1.2",
+            "%2f" to "%252f",
+            "a%2F..%2Fb" to "a%252F..%252Fb",
+            "%2e%2e" to "%252e%252e",
+            "..." to "...",
+            "a?b#c" to "a%3Fb%23c",
+            "a\nb\r\tc" to "a%0Ab%0D%09c",
+            "a\u007fb" to "a%7Fb",
+            "é" to "%C3%A9",
+        )
+        for ((name, segment) in table) {
+            answer("skill.save")
+            ok(api.saveSkill(origin, name, 1, SetupWho.everyone()))
+            sent("PUT", "/api/claude-setup/skills/$segment")
+        }
     }
 
-    @Test fun aDotSegmentIsNeverSent() = runBlocking {
-        assertEquals(SetupAnswer.Failed(0), api.saveSkill(origin, "..", 1, SetupWho.everyone()))
+    @Test fun aNameThatCouldBeAnotherPathIsNeverSent() = runBlocking {
+        for (name in listOf("", ".", "..", "/", "a/b", "../devices", "..\\devices", "a\\b", "a\u0000b")) {
+            assertEquals(name, SetupAnswer.Failed(0), api.saveSkill(origin, name, 1, SetupWho.everyone()))
+            assertEquals(name, SetupAnswer.Failed(0), api.shareSkill(origin, name, "claude-work", 1))
+            assertEquals(name, SetupAnswer.Failed(0), api.chooseSkill(origin, name, "claude-work", "keep-mine", 1))
+        }
         assertEquals(0, server.requestCount)
     }
 }

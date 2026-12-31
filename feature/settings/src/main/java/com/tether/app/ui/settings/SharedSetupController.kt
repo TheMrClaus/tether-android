@@ -64,7 +64,7 @@ internal sealed interface SetupStatus {
 
     /** What a skill's row or page answered: said in the skills section. */
     sealed interface Skill : SetupStatus
-    /** [missed]: it is shared now, but the ticks of its name still leave accounts out. */
+    /** [missed]: it is shared now, but not every account gets it. */
     data class SkillShared(val name: String, val missed: Boolean) : Skill
     data object SkillGone : Skill
     data object SkillsUnread : Skill
@@ -484,7 +484,18 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
             } finally {
                 busy = false
             }
-            if (answer is SetupAnswer.Ok) wroteSkills(answer.body) else reload()
+            if (answer is SetupAnswer.Ok) {
+                wroteSkills(answer.body)
+                // Shared, and still not everywhere: an account with its own folder or none does not get it.
+                val skill = answer.body.skills.firstOrNull { it.name == name }
+                val list = shelf(SetupKind.Skill)
+                if (choice == null && skill != null && list != null) {
+                    val count = skillCount(name, skill.who, list.accounts, answer.body)
+                    missed = missed || count.done < count.total
+                }
+            } else {
+                reload()
+            }
             if (at != nav) return@launch
             if (answer is SetupAnswer.Failed) {
                 notice = SetupStatus.SkillRefused(refusal(answer), answer.code, answer.error)

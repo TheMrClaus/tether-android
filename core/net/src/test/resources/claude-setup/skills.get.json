@@ -31,6 +31,10 @@
           "alpha",
           "beta"
         ],
+        "has": [
+          "alpha",
+          "beta"
+        ],
         "hand": [],
         "problems": []
       },
@@ -40,6 +44,7 @@
         "skills": [
           "alpha"
         ],
+        "has": [],
         "hand": [
           {
             "name": "alpha",
@@ -64,6 +69,10 @@
           "alpha",
           "beta"
         ],
+        "has": [
+          "alpha",
+          "beta"
+        ],
         "hand": [],
         "problems": []
       },
@@ -74,6 +83,7 @@
           "alpha",
           "beta"
         ],
+        "has": [],
         "hand": [],
         "problems": []
       }

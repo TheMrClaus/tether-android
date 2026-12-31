@@ -44,7 +44,7 @@ private class SkillPages(private val old: Boolean = false) : ClaudeSetupApi by C
                 hand = listOf(SetupSkillHand("alpha", "folder"), SetupSkillHand("mine", "folder")),
                 problems = listOf(SetupSkillProblem("taken", "alpha")),
             ),
-            SetupSkillAccount("other", "whole", listOf("alpha", "beta")),
+            SetupSkillAccount("other", "whole", listOf("alpha", "beta"), has = listOf("alpha", "beta")),
         ),
     )
     override suspend fun view(origin: String) =
@@ -83,7 +83,7 @@ class SharedSetupSkillsScreenTest : SettingsShotBase() {
 
     @Test fun aTakenNameIsAskedOnTheAccountPage() {
         val api = SkillPages()
-        show(api, MINE)
+        show(api, RuntimeDeskEntities.account("claude", MINE))
         rule.onNodeWithText("Work has its own skill alpha").performScrollTo()
         rule.onNodeWithTag(SetupSkillTags.share("mine")).performScrollTo()
         rule.onNodeWithTag(SetupSkillTags.keep("alpha")).performScrollTo().performClick()

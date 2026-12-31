@@ -149,15 +149,15 @@ data class SetupSkillProblem(val kind: String, val name: String? = null, val kep
 /** An entry of an account's own folder that is not Tether's link. [kind]: ours, folder, file or foreign-link. */
 @Serializable data class SetupSkillHand(val name: String, val kind: String)
 
-/** [state]: whole, converted, own, foreign, none or external. [left]: `own` only, the shared skills its folder still links. */
+/** [state]: whole, converted, own, foreign, none or external. [skills]: what the ticks give it. [has]: the shared skills its folder really leads to now. */
 @Serializable
 data class SetupSkillAccount(
     val id: String,
     val state: String,
     val skills: List<String> = emptyList(),
+    val has: List<String> = emptyList(),
     val hand: List<SetupSkillHand> = emptyList(),
     val problems: List<SetupSkillProblem> = emptyList(),
-    val left: List<String>? = null,
 )
 
 @Serializable
