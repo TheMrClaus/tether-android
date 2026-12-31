@@ -1,5 +1,6 @@
 package com.tether.app.client
 
+import com.tether.app.protocol.i18n.I18n
 import com.tether.app.protocol.reduce.freshTree
 import com.tether.app.protocol.tree.JsCodec
 import java.util.concurrent.LinkedBlockingQueue

@@ -52,7 +52,8 @@ class SessionDisplayRuleTest {
                 "activity" to JsObj.of("state" to JsStr("failed"), "since" to JsNum(1.0)),
                 mark.first to mark.second,
             )
-            assertEquals(Display(State.Ready), SessionDisplayRule.of(live, 10))
+            // GH #350: an archived one also says so.
+            assertEquals(Display(State.Ready, archived = mark.first == "runtimeArchived"), SessionDisplayRule.of(live, 10))
         }
     }
 
