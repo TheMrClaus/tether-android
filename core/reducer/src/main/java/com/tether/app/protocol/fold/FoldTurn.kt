@@ -448,12 +448,16 @@ private fun foldSessionError(state: JsObj, event: JsObj): JsArr {
     return existing.add(entry).slice(-Limits.MAX_SESSION_ERRORS)
 }
 
+// events.ts (W149, tth-ls5d): where to sign in again, `{provider, accountId, method}`; a key only when the server stamped one.
+private fun signInKey(event: JsObj, key: String): JsObj =
+    if (truthy(event["signIn"])) JsObj.of(key to event["signIn"]) else JsObj.EMPTY
+
 // events.mjs:2692
 private fun foldError(state: JsObj, event: JsObj): JsObj {
     val authExpired = event["cause"].str == "auth_expired"
     val latch = authExpired && state["accountAuth"].obj?.get("status").str != "expired"
     val accountAuth = if (latch) {
-        JsObj.of("status" to js("expired"), "turnId" to coalesce(event["turnId"], JsNull))
+        JsObj.of("status" to js("expired"), "turnId" to coalesce(event["turnId"], JsNull)).spread(signInKey(event, "signIn"))
     } else {
         state["accountAuth"]
     }
@@ -475,6 +479,9 @@ private fun foldError(state: JsObj, event: JsObj): JsObj {
             if (isNullish(turn["error"]) && isNullish(turn["errorAt"]) && errorAt != null) JsObj.of("errorAt" to errorAt) else JsObj.EMPTY,
         ).spread(
             if (isNullish(turn["errorCause"]) && truthy(event["cause"])) JsObj.of("errorCause" to event["cause"]) else JsObj.EMPTY,
+        ).spread(
+            // W149: kept on the turn too (whole-turn compaction re-emits it).
+            if (isNullish(turn["errorSignIn"])) signInKey(event, "errorSignIn") else JsObj.EMPTY,
         )
     }
     return if (!latch) next else next.put("accountAuth", accountAuth)
@@ -492,6 +499,8 @@ private fun foldTurnEnd(state: JsObj, event: JsObj): JsObj {
         ).spread(
             if (isNullish(turn["errorCause"]) && truthy(event["cause"])) JsObj.of("errorCause" to event["cause"]) else JsObj.EMPTY,
         ).spread(
+            if (isNullish(turn["errorSignIn"])) signInKey(event, "errorSignIn") else JsObj.EMPTY,
+        ).spread(
             // events.ts (v167): the boot reconcile's mark that nothing starts on its own after this cut turn; a key only when stamped.
             if (event["resume"].str == "notice") JsObj.of("restartResume" to js("notice")) else JsObj.EMPTY,
         ).spread(forkAnchorKey(event))
@@ -504,7 +513,7 @@ private fun foldTurnEnd(state: JsObj, event: JsObj): JsObj {
     val accountAuth: JsValue? = when {
         event["outcome"].str == Limits.TURN_OUTCOMES.OK -> JsNull
         event["cause"].str == "auth_expired" && state["accountAuth"].obj?.get("status").str != "expired" ->
-            JsObj.of("status" to js("expired"), "turnId" to event["turnId"])
+            JsObj.of("status" to js("expired"), "turnId" to event["turnId"]).spread(signInKey(event, "signIn"))
         else -> state["accountAuth"]
     }
     return clearRateLimitGrace(next).with(

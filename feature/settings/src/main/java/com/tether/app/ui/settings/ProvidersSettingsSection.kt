@@ -27,6 +27,7 @@ import com.tether.app.ui.text.SafeText
 import com.tether.app.client.ClaudeLoginLink
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.semantics.semantics
+import com.tether.app.client.ProviderCliSubProvider
 import androidx.compose.ui.semantics.password
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.platform.LocalClipboard
@@ -526,7 +527,7 @@ private fun Chevron() =
     Icon(TetherIcons.ChevronRight, contentDescription = null, tint = LocalTetherTokens.current.muted, modifier = Modifier.size(16.dp))
 
 @Composable
-private fun Hairline() = Box(Modifier.fillMaxWidth().height(1.dp).background(LocalTetherTokens.current.line))
+internal fun Hairline() = Box(Modifier.fillMaxWidth().height(1.dp).background(LocalTetherTokens.current.line))
 
 @Composable
 private fun ProviderCompactRow(
@@ -1059,7 +1060,7 @@ private fun ProviderDetailView(
                     }
                 }
                 nonClaudeAccounts.forEachIndexed { idx, account ->
-                    ProviderAccountItem(
+                    ProviderAccountRow(
                         entry = entry,
                         account = account,
                         controller = controller,
@@ -1355,8 +1356,12 @@ private fun AccountBand(content: @Composable ColumnScope.() -> Unit) {
     )
 }
 
+/**
+ * One account: its state, sign in, services, sign out, key and removal. Settings > Providers and Settings > Accounts
+ * ([ProviderAccountAccessList]) draw this same row. [onKeyPick]: a key picked for a service, where the new-account form is elsewhere.
+ */
 @Composable
-private fun ProviderAccountItem(
+internal fun ProviderAccountRow(
     entry: ProviderCliEntry,
     account: ProviderCliAccount,
     controller: ProviderCliController,
@@ -1364,6 +1369,7 @@ private fun ProviderAccountItem(
     signInSafe: Boolean,
     opener: LoginLinkOpener,
     onCopy: (String) -> Unit,
+    onKeyPick: ((ProviderCliSubProvider) -> Unit)? = null,
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
@@ -1468,7 +1474,14 @@ private fun ProviderAccountItem(
             known = services != null,
             loading = checking,
             reason = status?.error ?: unchecked ?: status?.detail,
-            onPick = { service, byKey -> controller.pickService(form, account.id, name, service, byKey) },
+            onPick = { service, byKey ->
+                if (byKey && onKeyPick != null) {
+                    form.connecting = null
+                    onKeyPick(service)
+                } else {
+                    controller.pickService(form, account.id, name, service, byKey)
+                }
+            },
             onSignOut = { service ->
                 form.connecting = null
                 form.signOutTarget = service.id
@@ -1620,7 +1633,11 @@ private fun LoginSteps(
         if (login.status != "success") serviceNotes(entry.id, SafeText.line(entry.label), service.id).forEach { InfoNote(it) }
     }
     if (login.status == "pending-url") {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             Icon(TetherIcons.Loader, contentDescription = null, tint = t.muted, modifier = Modifier.size(13.dp).spinning(true))
             InfoNote(LOGIN_STARTING)
         }
@@ -1673,7 +1690,12 @@ private fun LoginSteps(
             CopyKey(tr("Copy code"), code, onCopy)
         }
     }
-    if (open && login.detail != null) InfoNote(SafeText.line(if (multi) signInLine(login) else login.detail.orEmpty()))
+    if (open && login.detail != null) {
+        InfoNote(
+            SafeText.line(if (multi) signInLine(login) else login.detail.orEmpty()),
+            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    }
     if (login.status == "awaiting-code") {
         val code = form.codes[account.id].orEmpty()
         SubmitRow(
@@ -1697,7 +1719,11 @@ private fun LoginSteps(
         }
     }
     if (login.status == "success") {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             Icon(TetherIcons.Check, contentDescription = null, tint = t.css.run, modifier = Modifier.size(13.dp))
             Text(tr("Signed in successfully."), color = t.css.run, style = settingsText(type.ui, 12.16f, 400, lineHeight = 1.4f))
         }
@@ -1791,7 +1817,7 @@ private fun CompactGroupSection(
 }
 
 @Composable
-private fun CompactCard(content: @Composable () -> Unit) {
+internal fun CompactCard(content: @Composable () -> Unit) {
     val t = LocalTetherTokens.current
     val shape = RoundedCornerShape(12.dp)
     Column(

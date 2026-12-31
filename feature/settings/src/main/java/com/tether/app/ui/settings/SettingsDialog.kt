@@ -515,9 +515,10 @@ fun SettingsFrame(
                 credentials = accountHost.accounts,
                 usageItems = accountLimitEntities,
                 providers = providers.list,
+                programs = providersInUse.controller?.overview?.providers.orEmpty(),
             )
             val accountEntities = listOfNotNull(
-                RuntimeDeskNavItem(RuntimeDeskEntities.Credentials, tr("Connect accounts"), tr("Add a Claude account"), group = tr("Account tasks")),
+                RuntimeDeskNavItem(RuntimeDeskEntities.Credentials, tr("Connect accounts"), tr("Choose a program, then sign in"), group = tr("Account tasks")),
                 RuntimeDeskNavItem(RuntimeDeskEntities.SharedSetup, SetupText.navTitle, SetupText.navSub, group = tr("Account tasks"))
                     .takeIf { setup != null && !setup.hidden },
                 RuntimeDeskNavItem(RuntimeDeskEntities.AccountSync, tr("Account sync"), tr("Sync configuration across accounts"), group = tr("Account tasks")),
@@ -530,7 +531,7 @@ fun SettingsFrame(
             }
             val selectedAccountEntity = requestedAccountEntity?.takeIf { requested ->
                 accountEntities.any { it.id == requested } ||
-                    (accountHost.loading && accountEntityParts(requested) != null)
+                    ((accountHost.loading || providersInUse.controller?.loading == true) && accountEntityParts(requested) != null)
             }
                 ?: RuntimeDeskEntities.Credentials
             val entities = when (route.destination) {
@@ -767,6 +768,17 @@ private fun RuntimeDeskDetail(input: RuntimeDeskDetailInputs) {
                         input.narrow,
                         input.accountsLimits,
                         input.sharedSetup,
+                        input.providerCli,
+                        onOpenEntity = { entity ->
+                            input.state.route = RuntimeDeskRoute(RuntimeDeskDestinations.Accounts, entity, RuntimeDeskLevel.Detail)
+                        },
+                        onOpenProvider = { id ->
+                            input.state.route = if (id == null) {
+                                RuntimeDeskRoute(RuntimeDeskDestinations.Engines, RuntimeDeskRoute.BUILT_IN_ENGINE_IDS.first(), RuntimeDeskLevel.Entities)
+                            } else {
+                                RuntimeDeskRoute(RuntimeDeskDestinations.Engines, id, RuntimeDeskLevel.Detail)
+                            }
+                        },
                         onOpenSync = { input.state.route = input.state.route.selectEntity(RuntimeDeskEntities.AccountSync) },
                         onOpenCustomProfiles = {
                             input.state.route = RuntimeDeskRoute(
@@ -801,6 +813,9 @@ private fun RuntimeAccountsPanel(
     narrow: Boolean,
     accountsLimits: @Composable (RuntimeDeskUsageTarget) -> Unit,
     sharedSetup: SharedSetupController?,
+    providerCli: ProviderCliBinding,
+    onOpenEntity: (String) -> Unit,
+    onOpenProvider: (String?) -> Unit,
     onOpenSync: () -> Unit,
     onOpenCustomProfiles: () -> Unit,
 ) {
@@ -821,6 +836,13 @@ private fun RuntimeAccountsPanel(
     }
     if (RuntimeDeskEntities.Credentials in mountedEntities) {
         Column(Modifier.keepRuntimeDeskMounted(credentialsVisible)) {
+            ProgramChooser(
+                binding = providerCli,
+                claudeEntity = projection.credentialAccounts.firstOrNull()?.let { RuntimeDeskEntities.account("claude", it.id) },
+                narrow = narrow,
+                onChoose = onOpenEntity,
+                onOpenProviders = { onOpenProvider(null) },
+            )
             host.Connect()
             SettingsSection(
                 tr("Custom profiles"),
@@ -861,17 +883,30 @@ private fun RuntimeAccountsPanel(
                     } else {
                         null
                     }
+                    val program = accountEntityCli(mountedAccount.provider)
                     if (credential != null) {
                         host.Access(credential.id, sectionFollows = true, visible = accountVisible && mountedEntity == canonical)
                     } else if (host.loading && mountedAccount.provider == "claude") {
                         host.Access(mountedAccount.accountId, sectionFollows = true, visible = accountVisible && mountedEntity == canonical)
+                    } else if (program != null && providerCli.controller != null) {
+                        ProviderAccountAccessList(
+                            binding = providerCli,
+                            provider = program,
+                            label = projection.entities.firstOrNull { it.id == mountedEntity }?.label ?: program,
+                            narrow = narrow,
+                            accountId = mountedAccount.accountId,
+                            visible = accountVisible && mountedEntity == canonical,
+                            onOpenProvider = { onOpenProvider(program) },
+                        )
+                    } else if (mountedAccount.provider == "claude" && providerCli.controller != null) {
+                        ClaudeProfileWithoutSignIn(narrow) { onOpenEntity(RuntimeDeskEntities.Credentials) }
                     } else {
                         AccountAccessUnavailable(narrow, mountedAccount.provider, accountProfile != null)
                     }
                     if (mountedAccount.provider == "claude" && (credential != null || syntheticHostDefault)) {
                         SharedSetupAccountSection(sharedSetup, credential?.id ?: mountedAccount.accountId, syntheticHostDefault, mountedEntity, narrow)
                     }
-                    SettingsSection(
+                    if (accountEntityReadsUsage(mountedAccount.provider)) SettingsSection(
                         tr("Usage"),
                         androidx.compose.ui.text.AnnotatedString(tr("Limits, reset times, grants, balances, and freshness for this account.")),
                         narrow,
@@ -1116,7 +1151,7 @@ private fun SettingsFooter(narrow: Boolean, saveBlocked: Boolean, onDiscard: () 
 /** ta-coik.21: the GitHub connection's ViewModel in the activity's store. */
 private const val GITHUB_VIEW_MODEL_KEY = "settings-github-connection"
 private const val BROWSER_VIEW_MODEL_KEY = "settings-browser-runtime"
-private const val PROVIDER_CLI_VIEW_MODEL_KEY = "settings-provider-cli"
+internal const val PROVIDER_CLI_VIEW_MODEL_KEY = "settings-provider-cli"
 private const val SHARED_SETUP_VIEW_MODEL_KEY = "settings-shared-setup"
 
 /** settings-dialog.tsx:2000, the banner's words. */

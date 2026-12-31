@@ -170,9 +170,12 @@ class ProviderCliController(
     // Not shown until the section starts: Settings loads the overview on every open, whatever its page.
     private val visible = MutableStateFlow(false)
 
-    /** The section is started: an install or a sign-in is only followed while it is. */
+    private var watchers = 0
+
+    /** A page that shows it is started: an install or a sign-in is only followed while one is (Providers, Accounts). */
     fun setVisible(value: Boolean) {
-        visible.value = value
+        watchers = if (value) watchers + 1 else (watchers - 1).coerceAtLeast(0)
+        visible.value = watchers > 0
     }
 
     val accountStatuses = mutableStateMapOf<String, ProviderCliAccountStatus>()
@@ -203,6 +206,18 @@ class ProviderCliController(
     var query: String by mutableStateOf("")
 
     private var openForm: ProviderCliForm? = null
+
+    /** The forms of Settings > Accounts, one per program: its pages stay composed side by side with each other and with Providers. */
+    private val accessForms = mutableMapOf<String, ProviderCliForm>()
+
+    fun accessForm(entry: ProviderCliEntry): ProviderCliForm = accessForms.getOrPut(entry.id) {
+        ProviderCliForm(entry.id, "oauth", entry.defaultApiKeyVar.orEmpty(), "")
+    }
+
+    private fun forgetCode(provider: String, accountId: String) {
+        openForm?.codes?.remove(accountId)
+        accessForms[provider]?.codes?.remove(accountId)
+    }
 
     /** The open provider's form; another provider starts clean (web providers-settings.tsx:300-312). */
     fun formFor(entry: ProviderCliEntry): ProviderCliForm = openForm?.takeIf { it.provider == entry.id } ?: ProviderCliForm(
@@ -663,7 +678,7 @@ class ProviderCliController(
                 else -> null
             }
             if (failure == null) {
-                openForm?.codes?.remove(accountId)
+                forgetCode(provider, accountId)
                 onAccepted()
             } else logins[key]?.let { logins[key] = it.copy(error = failure) }
         }
@@ -675,7 +690,7 @@ class ProviderCliController(
         nextAttempt(key)
         loginPollJobs.remove(key)?.cancel()
         logins.remove(key)
-        openForm?.codes?.remove(accountId)
+        forgetCode(provider, accountId)
     }
 
     fun cancelLogin(provider: String, accountId: String, then: () -> Unit = {}) {
@@ -756,6 +771,7 @@ class ProviderCliController(
         loginPollJobs.values.forEach { it.cancel() }
         loginPollJobs.clear()
         openForm = null
+        accessForms.clear()
         job.cancel()
     }
 
