@@ -153,6 +153,8 @@ object PendingInput {
         reason: FailedSendReason,
         /** A2: per record key, the failure's words and whether a later Send again may work. */
         details: Map<String, Pair<String, Boolean>> = emptyMap(),
+        /** tth-w641: rows an archive parked. They never fall off and do not count against the cap. */
+        keep: Set<String> = emptySet(),
     ): List<FailedSend> {
         if (records.isEmpty()) return current
         val store = PendingStore(JsObj.of("records" to JsArr.of(records.map { it.tree })))
@@ -173,8 +175,48 @@ object PendingInput {
             }
         if (additions.isEmpty()) return current
         val next = current + additions
-        return if (next.size > MAX_FAILED_SENDS) next.takeLast(MAX_FAILED_SENDS) else next
+        var excess = next.count { it.key !in keep } - MAX_FAILED_SENDS
+        if (excess <= 0) return next
+        return next.filter { it.key in keep || excess-- <= 0 }
     }
+
+    /**
+     * tth-w641: the slot's payload with the records an archive parked, in their own `parked` array (the web's
+     * port reads only `records`, so a parked one can never be restored as something to send). Attachments go to
+     * the [spool] as in [toPersistable]; when it cannot take them the refs are written empty, so the record
+     * reads back as one whose photos are lost and never as a text-only message.
+     */
+    fun withParked(payload: String, parked: Collection<ParkedRecord>, spool: AttachmentSpool?): String {
+        if (parked.isEmpty()) return payload
+        val obj = JsCodec.parse(payload) as? JsObj ?: return payload
+        val trees = parked.map { item ->
+            item.raw ?: item.record.attachments.let { attachments ->
+                if (attachments.isNullOrEmpty()) return@let item.record.tree
+                val refs = spool?.put(item.record.key, attachments).orEmpty()
+                item.record.tree.remove("attachments").put("attachmentFiles", JsArr.of(refs.map(::refTree)))
+            }
+        }
+        return JsCodec.stringify(obj.put("parked", JsArr.of(trees)))
+    }
+
+    /** The parked records of a slot. One whose spooled files cannot be read is [ParkedRecord.lost] and keeps its raw entry. */
+    fun parkedFromPersisted(raw: String?, spool: AttachmentSpool?): List<ParkedRecord> =
+        parkedTrees(raw).flatMap { tree ->
+            val one = JsCodec.stringify(JsObj.of("v" to js(2), "records" to JsArr.of(listOf(tree))))
+            if (spool == null) {
+                val lost = tree["attachmentFiles"] != null
+                fromPersisted(one).records.map { ParkedRecord(it, raw = tree.takeIf { lost }, lost = lost) }
+            } else {
+                val restored = fromPersistedWithLost(one, spool)
+                restored.store.records.map { ParkedRecord(it) } + restored.lost.map { ParkedRecord(it, raw = tree, lost = true) }
+            }
+        }
+
+    /** True while a slot holds parked records: it is never pruned. */
+    fun hasParked(raw: String?): Boolean = parkedTrees(raw).isNotEmpty()
+
+    private fun parkedTrees(raw: String?): List<JsObj> =
+        ((parseOrNull(raw) as? JsObj)?.get("parked") as? JsArr).orEmpty().mapNotNull { it as? JsObj }
 
     fun expireRecords(store: PendingStore, now: Long): ExpireResult {
         val result = Web.expireRecords(store.tree, now.toDouble())
@@ -275,7 +317,8 @@ object PendingInput {
     /** Every record key a persisted payload names (any readable version), for the spool sweep. */
     fun persistedKeys(raw: String?): Set<String> {
         val parsed = parseOrNull(raw) as? JsObj ?: return emptySet()
-        return (parsed["records"] as? JsArr).orEmpty().mapNotNull { (it as? JsObj)?.get("key").str }.toSet()
+        return ((parsed["records"] as? JsArr).orEmpty().toList() + (parsed["parked"] as? JsArr).orEmpty())
+            .mapNotNull { (it as? JsObj)?.get("key").str }.toSet()
     }
 
     private fun parseOrNull(raw: String?): JsValue? {
@@ -350,6 +393,9 @@ object PendingInput {
         if (untried.isEmpty()) return store
         return resetInFlight(markSent(store, untried, now))
     }
+
+    /** tth-w641: a record parked by an archive; [raw] is set when its slot entry must be written back as read. */
+    class ParkedRecord(val record: PendingRecord, val raw: JsObj? = null, val lost: Boolean = false)
 
     data class AddResult(val store: PendingStore, val evicted: List<PendingRecord>)
     data class RemoveResult(val store: PendingStore, val removed: Boolean)
