@@ -4746,8 +4746,8 @@ class RealTetherClient(
             // ta-2ew (R3): a first message bound to its create's socket goes on that socket only.
             if (expectedEpoch != null && expectedEpoch != epoch) return@synchronized AttachmentSendResult.NotConnected
             val ws = socket ?: return@synchronized AttachmentSendResult.NotConnected
-            // ta-coik.25: nothing about the session's liveness, listing, read-only, handed-off or
-            // archived state: the web's filePending puts the send on any open socket (use-tether.ts
+            // ta-coik.25: nothing about the session's liveness, listing, read-only or handed-off
+            // state refuses (an archived one is filed and parked below): the web's filePending puts the send on any open socket (use-tether.ts
             // 90fbb9f :643-695), a session whose snapshot has not landed included, and the server
             // answers a refusal with an `error`. Only what the web's composer decides stays: `busy`
             // is the projection's activeTurnId (chat-view.tsx :1968, :3238-3241), and a delegate
@@ -4775,8 +4775,15 @@ class RealTetherClient(
                 forgetLocked(listOf(key))
                 return@synchronized AttachmentSendResult.NotLive
             }
+            // tth-w641: an archived chat gets nothing on the wire. The message is filed, then parked below as "Not delivered".
+            if (archivedLocked(sessionId)) {
+                forgetLocked(added.evicted.map { it.key })
+                evicted = givenUpLocked(added.evicted)
+                pendingStore = added.store
+                return@synchronized AttachmentSendResult.Sent
+            }
             val inlineFrame = if (uploadIds.isEmpty()) frame else ClientMessage.Send(sessionId, text, key, attachments, mention, context = context).encode()
-            val drain = PendingInput.sendableRecords(added.store, reconciledSessions).filter { it.key !in refusing && (it.key == key || !archivedLocked(it.sessionId)) }.mapNotNull { record ->
+            val drain = PendingInput.sendableRecords(added.store, reconciledSessions).filter { it.key !in refusing && !archivedLocked(it.sessionId) }.mapNotNull { record ->
                 // Not bound to uploads: the inline frame built above. Bound: whatever its uploads allow now.
                 if (record.key == key && !bound) return@mapNotNull record.key to inlineFrame
                 frameForRecord(record)?.let { record.key to it.encode() }
@@ -4815,6 +4822,7 @@ class RealTetherClient(
         if (evicted.records.isNotEmpty()) emitError(queueFullNotice(evicted.records.size))
         // ta-coik.19 (use-tether.ts 90fbb9f :648): surfaced as failed bubbles, not dropped silently.
         recordFailed(evicted)
+        if (result == AttachmentSendResult.Sent) parkArchivedPending()
         if (result == AttachmentSendResult.Sent || result == AttachmentSendResult.NotConnected) persistPending()
         if (result == AttachmentSendResult.Sent && uploadIds.isNotEmpty()) failUploads()
         // Web #135: an attachment frame is large and never persisted, so a half-open socket
@@ -4863,7 +4871,8 @@ class RealTetherClient(
      * mention is the same durable path). r2: in ONE step under the lock, the same one that records it:
      * drawn for the server the outbox belongs to ([expectedOrigin] = [pendingOrigin], and the socket's,
      * when there is one: a switch can never slip between the check and the record); the session listed
-     * and neither read-only nor handed off (the web's composer locks; an archived session is the server's call); the mention one the catalog that server pushed
+     * and neither read-only nor handed off (the web's composer locks; in an archived session the record is parked, never
+     * sent); the mention one the catalog that server pushed
      * offers it. Otherwise nothing is recorded.
      */
     override fun sendDelegated(sessionId: String, text: String, attachments: List<Attachment>, mention: com.tether.app.protocol.DelegateMention, expectedOrigin: String?): MentionResult {
@@ -5391,7 +5400,12 @@ class RealTetherClient(
             val row = failedSendsState.value.firstOrNull { it.key == key && it.canSendAgain } ?: return@synchronized false
             if (pendingStore.records.any { it.key == key }) return@synchronized false
             if (sessionsState.value.any { it.id == row.sessionId && it.runtimeArchived }) return@synchronized false
-            val kind = if (turnRunning(row.sessionId)) PendingInput.KIND_QUEUE else PendingInput.KIND_SEND
+            // A parked delegation goes again as one: a `send` with its mention (a queue-add carries none).
+            val mention = parked[key]?.record?.mention
+            val running = turnRunning(row.sessionId)
+            // A running turn takes no delegated files (as [sendWithUploads]): the row stays.
+            if (mention != null && running && row.attachmentCount > 0) return@synchronized false
+            val kind = if (running && mention == null) PendingInput.KIND_QUEUE else PendingInput.KIND_SEND
             // A parked reply is filed again with what it answers.
             val context = parked[key]?.record?.context
             // tth-87eo: the retained bytes go back into the new record, which follows the spool rules like any send.
@@ -5413,7 +5427,7 @@ class RealTetherClient(
                     retainedFailed.retain(key, attachments)
                     return@synchronized false
                 }
-                val result = PendingInput.addRecord(pendingStore, key, kind, row.sessionId, row.text, clock(), attachments, null, context)
+                val result = PendingInput.addRecord(pendingStore, key, kind, row.sessionId, row.text, clock(), attachments, mention, context)
                 if (begun) {
                     // A partial begin (some null) cannot be bound: those that started are cancelled, the record goes inline.
                     if (!hub!!.bind(ids.filterNotNull(), key, kind, origin, row.sessionId)) ids.filterNotNull().forEach { hub.cancelStaged(it) }
@@ -5427,7 +5441,7 @@ class RealTetherClient(
                 updateFailed { current -> current.filter { it.key != key } }
                 return@synchronized true
             }
-            val result = PendingInput.addRecord(pendingStore, key, kind, row.sessionId, row.text, clock(), null, null, context)
+            val result = PendingInput.addRecord(pendingStore, key, kind, row.sessionId, row.text, clock(), null, mention, context)
             pendingStore = result.store
             clearedKeys.remove(key)
             forgetLocked(result.evicted.map { it.key })

@@ -171,10 +171,11 @@ class AttachmentTransmissionTest {
 
     /**
      * ta-coik.25: nothing the client held about the session refuses the send (the web asks the server,
-     * which answers a refusal with an `error`): read-only, handed off, archived or never listed.
+     * which answers a refusal with an `error`): read-only, handed off or never listed. tth-w641: an archived
+     * chat gets nothing on the wire; the message is kept as "Not delivered".
      */
     @Test
-    fun aReadOnlyHandedOffArchivedOrUnlistedSessionIsSentAsOnTheWeb() {
+    fun aReadOnlyHandedOffOrUnlistedSessionIsSentAsOnTheWebAndAnArchivedOnesMessageIsKept() {
         val (client, ws) = connected()
         val origin = client.consentOrigin.value
         fun row(extra: String, updated: Int) =
@@ -192,7 +193,11 @@ class AttachmentTransmissionTest {
         ws.send(row(""","runtimeArchived":true""", 4))
         h.await(client.sessions) { list -> list.any { it.id == "s1" && it.runtimeArchived } }
         assertEquals(AttachmentSendResult.Sent, client.sendAttachments("s1", "archived", listOf(picture), null, origin))
-        assertEquals("archived", frames("send").single().str("text"))
+        assertTrue(frames("send").isEmpty())
+        val row = client.failedSends.value.single()
+        assertEquals("archived", row.text)
+        assertEquals(1, row.attachmentCount)
+        assertTrue(row.canSendAgain)
     }
 
     @Test

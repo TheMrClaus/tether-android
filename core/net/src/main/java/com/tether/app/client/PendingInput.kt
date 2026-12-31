@@ -165,8 +165,9 @@ object PendingInput {
             .map {
                 val retryable = details[it.key]?.second ?: false
                 // A9 / tth-87eo: Send again where the whole content is still here: text, or attachments the client
-                // retains (Expired, Link, a retryable Upload); never a delegate mention, never PhotoLost.
-                val again = held[it.key]?.mention == null && when (reason) {
+                // retains (Expired, Link, a retryable Upload); a delegate mention only when an archive parked it
+                // ([keep]: Send again reads the mention from the parked record), never PhotoLost.
+                val again = (held[it.key]?.mention == null || it.key in keep) && when (reason) {
                     FailedSendReason.PhotoLost -> false
                     FailedSendReason.Upload -> retryable && it.attachmentCount > 0
                     else -> true

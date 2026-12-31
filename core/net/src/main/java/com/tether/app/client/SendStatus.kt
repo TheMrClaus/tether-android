@@ -64,7 +64,7 @@ data class FailedSend(
     /**
      * ta-delivery A9 / tth-87eo: [TetherClient.sendAgain] can re-dispatch this one: the client still holds ALL of its
      * content. Text alone, or attachments whose bytes it retained in memory (reasons Expired, Link, and a retryable
-     * Upload), and never a delegate mention, never [FailedSendReason.PhotoLost]. False once the retention bound
+     * Upload), a delegate mention only on a row an archive parked, never [FailedSendReason.PhotoLost]. False once the retention bound
      * released the bytes ([released]).
      */
     val canSendAgain: Boolean = false,
