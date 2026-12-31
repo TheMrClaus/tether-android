@@ -57,6 +57,8 @@ fun SessionDrawer(
      * report is then not seen, so it is never marked seen.
      */
     selectedOnScreen: Boolean = true,
+    /** GH #350: the archived list and Reopen; the shell's also remembers what was reopened. */
+    archived: com.tether.app.client.ArchivedSource = vm.client.archived,
     /** T9.3 (dashboard.tsx:387 openScheduledActions): the rail's Scheduled actions key. Null: unavailable. */
     onOpenScheduledActions: (() -> Unit)? = null,
     /** T9.3: the Scheduled destination is on screen (the key reads `is-active`). */
@@ -236,7 +238,7 @@ fun SessionDrawer(
     SessionSidebar(
         state = state,
         modifier = modifier,
-        archived = client.archived,
+        archived = archived,
         actions = controller.actions(
             workspaces = workspaces,
             current = current,

@@ -9,6 +9,9 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.tether.app.client.ArchivedPage
+import com.tether.app.client.ArchivedSource
+import com.tether.app.client.ReopenOutcome
 import com.tether.app.protocol.model.SessionProjection
 
 /** Text typed for a waiting message. [sent]: what was last sent for it and the server's rows do not show yet. */
@@ -24,26 +27,23 @@ private data class QueueDraftKey(val server: String, val sessionId: String, val 
 @Stable
 class QueueDrafts {
     private val typed = mutableStateMapOf<QueueDraftKey, QueueDraft>()
-    private val archived = HashSet<String>()
+    private val archived = HashSet<Pair<String, String>>()
 
-    /** The last server a composer was drawn for; empty until one is known. */
+    /** The configured server; empty until one is known. */
     private var server by mutableStateOf("")
 
     /** The queue id whose sheet is on screen: its text is there, so it is not listed a second time. */
     internal var showing by mutableStateOf<String?>(null)
 
-    /** A lost connection has no origin: the last one stays. */
+    /** No configured server: the last one stays. */
     internal fun onServer(origin: String?) {
         if (origin != null && origin != server) server = origin
     }
 
     internal fun isFor(origin: String): Boolean = origin == server
 
-    private fun here(key: QueueDraftKey) = key.server == server || key.server.isEmpty()
-
     private fun find(sessionId: String, queueId: String): QueueDraftKey? =
         QueueDraftKey(server, sessionId, queueId).takeIf { it in typed }
-            ?: QueueDraftKey("", sessionId, queueId).takeIf { it in typed }
 
     private fun keyFor(sessionId: String, queueId: String) = find(sessionId, queueId) ?: QueueDraftKey(server, sessionId, queueId)
 
@@ -62,10 +62,22 @@ class QueueDrafts {
 
     /** This chat was on screen archived: a row it still holds was held by the reopen, whatever reason it names. */
     internal fun sawArchived(sessionId: String) {
-        archived.add(sessionId)
+        archived.add(server to sessionId)
     }
 
-    internal fun wasArchived(sessionId: String): Boolean = sessionId in archived
+    internal fun wasArchived(sessionId: String): Boolean = (server to sessionId) in archived
+
+    /** [source] with every Reopen that worked (the sidebar's too) entered in the same history as [sawArchived]. */
+    fun recording(source: ArchivedSource): ArchivedSource = object : ArchivedSource {
+        override suspend fun page(query: String, before: String?): ArchivedPage = source.page(query, before)
+
+        override suspend fun reopen(sessionId: String): ReopenOutcome {
+            val at = server
+            val outcome = source.reopen(sessionId)
+            if (outcome is ReopenOutcome.Opened) archived.add(at to sessionId)
+            return outcome
+        }
+    }
 
     internal fun get(sessionId: String, queueId: String): QueueDraft? = find(sessionId, queueId)?.let { typed[it] }
 
@@ -73,7 +85,7 @@ class QueueDrafts {
 
     /** (queue id, draft) of one chat. */
     internal fun of(sessionId: String): List<Pair<String, QueueDraft>> =
-        typed.entries.filter { it.key.sessionId == sessionId && here(it.key) }.map { it.key.queueId to it.value }
+        typed.entries.filter { it.key.sessionId == sessionId && it.key.server == server }.map { it.key.queueId to it.value }
 }
 
 /** The shell provides one for the process; without it each composer holds its own. */
@@ -82,9 +94,9 @@ val LocalQueueDrafts = compositionLocalOf<QueueDrafts?> { null }
 @Composable
 internal fun queueDrafts(): QueueDrafts = LocalQueueDrafts.current ?: remember { QueueDrafts() }
 
-/** Keys what is typed from now on by the server this composer is drawn for. */
+/** Keys what is typed, and the archive history, by the configured server [origin]. */
 @Composable
-internal fun FollowDraftServer(drafts: QueueDrafts, origin: String?) {
+fun FollowDraftServer(drafts: QueueDrafts, origin: String?) {
     if (origin != null && !drafts.isFor(origin)) SideEffect { drafts.onServer(origin) }
 }
 

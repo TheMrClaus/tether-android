@@ -238,6 +238,9 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
     // card of the new server reads it.
     val configuredServer by vm.client.serverUrl.collectAsStateWithLifecycle()
     cardStates.bindTo(configuredServer)
+    // GH #350: typed queue text and the archive history belong to the configured server; every Reopen is entered there.
+    com.tether.app.ui.chat.FollowDraftServer(processQueueDrafts, com.tether.app.client.serverOrigin(configuredServer))
+    val archivedSource = remember(vm.client) { processQueueDrafts.recording(vm.client.archived) }
     // ta-jyj0: and ONE transcript scroll position, above the same switch: a rotation that swaps PhoneShell
     // for ExpandedShell keeps the reader's place (and saved across the activity's recreation: MainActivity handles no configuration change itself).
     val transcriptScroll = rememberSaveable(saver = TranscriptScrollStore.Saver) { TranscriptScrollStore() }
@@ -794,6 +797,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                 drawer = {
                     SessionDrawer(
                         vm = vm,
+                        archived = archivedSource,
                         prefs = prefs,
                         sessions = sessions,
                         selectedId = selectedId,
@@ -834,7 +838,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                         LocalTranscriptScrollStore provides transcriptScroll,
                         LocalWorkspaceFileOpener provides fileLinks,
                         com.tether.app.ui.chat.LocalToolMediaSaver provides mediaSaver,
-                        com.tether.app.ui.chat.LocalArchivedSource provides vm.client.archived,
+                        com.tether.app.ui.chat.LocalArchivedSource provides archivedSource,
                         com.tether.app.ui.chat.LocalChatArchived provides (session?.runtimeArchived == true),
                         com.tether.app.ui.chat.LocalQueueDrafts provides processQueueDrafts,
                         com.tether.app.ui.chat.LocalProposalActions provides com.tether.app.ui.chat.rememberProposalActions(vm, session?.id, proposalOptions),

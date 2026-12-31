@@ -22,6 +22,10 @@ import com.tether.app.protocol.model.SessionProjection
 import com.tether.app.ui.theme.TetherSkin
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
+import com.tether.app.client.ArchivedPage
+import com.tether.app.client.ArchivedSource
+import com.tether.app.client.ReopenOutcome
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
@@ -222,6 +226,39 @@ class QueueDraftsSheetTest {
         assertEquals("second", text())
         drafts.onServer("https://one")
         assertEquals("first", text())
+    }
+
+    @Test fun aTextOverTheFrameCapOffersNoSteer() {
+        show(steer = true)
+        rule.openRowSheet(0)
+        val steer = hasTestTag(QUEUE_STEER_TAG) and hasAnyAncestor(isDialog())
+        rule.onAllNodes(steer, useUnmergedTree = true).assertCountEquals(1)
+        type("a".repeat(64 * 1024 + 1))
+        rule.onAllNodes(steer, useUnmergedTree = true).assertCountEquals(0)
+        assertEquals(emptyList<String>(), wire)
+    }
+
+    @Test fun aReopenFromElsewhereMakesAHeldRowPressOnly() {
+        val source = drafts.recording(object : ArchivedSource {
+            override suspend fun page(query: String, before: String?): ArchivedPage = ArchivedPage.Ok(emptyList(), null)
+            override suspend fun reopen(sessionId: String): ReopenOutcome = ReopenOutcome.Opened(sessionId)
+        })
+        runBlocking { source.reopen("s1") }
+        show(reopened.copy(heldReason = "open_failed"))
+        rule.openRowSheet(0)
+        type("Changed")
+        close()
+        assertEquals(emptyList<Pair<String, String>>(), saves)
+        assertEquals("Changed", text())
+    }
+
+    @Test fun nothingKnownBeforeAServerOrOnAnotherOneMatches() {
+        drafts.keep("s1", "o1", "typed with no server")
+        drafts.onServer("https://one")
+        assertNull(text())
+        drafts.sawArchived("s1")
+        drafts.onServer("https://two")
+        assertEquals(false, drafts.wasArchived("s1"))
     }
 
     @Test fun aSentTextIsForgottenOnlyWhenTheRowsShowIt() {

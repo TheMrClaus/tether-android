@@ -276,6 +276,57 @@ class SendStatusClientTest {
     }
 
     @Test
+    fun anArchiveBetweenTheDrainAndTheSendKeepsTheFrameOffTheWire() {
+        val (client, ws) = connected()
+        client.raceHook = { point, _ ->
+            if (point == RacePoint.DrainComputed) {
+                client.raceHook = null
+                ws.send("""{"type":"session","session":${sessionJson(archived = true)}}""")
+                h.await(client.failedSends) { it.isNotEmpty() }
+            }
+        }
+        client.send("s1", "too late")
+        assertTrue(noSends())
+        assertEquals(listOf("too late"), client.failedSends.value.map { it.text })
+    }
+
+    @Test
+    fun staleSendsOfAnArchivedChatAreParkedAtRestoreNotCappedAway() {
+        val client = h.newClient()
+        var store = PendingInput.emptyStore()
+        for (i in 0 until 31) store = PendingInput.addRecord(store, "k$i", PendingInput.KIND_SEND, "s1", "t$i", h.now.get()).store
+        val origin = serverOrigin(h.server.url("/").toString())!!
+        kotlinx.coroutines.runBlocking { h.settings.writePendingInput(origin, PendingInput.toPersistable(store)) }
+        h.now.addAndGet(Web.MAX_AGE_MS.toLong())
+        client.adoptArchived(
+            com.tether.app.protocol.model.AgentSession(
+                id = "s1", provider = "claude", name = "n", cwd = "/w", status = "exited",
+                startedAt = 1, updatedAt = 1, runtimeArchived = true,
+            ),
+        )
+        h.enqueueConnect()
+        client.start()
+        val rows = h.await(client.failedSends) { it.size >= 31 }
+        assertEquals((0 until 31).map { "k$it" }.toSet(), rows.map { it.key }.toSet())
+        assertTrue(client.pendingSends.value.isEmpty())
+    }
+
+    @Test
+    fun sendAgainOfAParkedReplyKeepsWhatItAnswers() {
+        val (client, ws) = connected()
+        val reply = com.tether.app.protocol.MessageContext("reply", "Here are three drafts:", sourceSessionId = "s1", sourceTurnId = "t0", sourceBlockId = "msg-1")
+        client.sendWithContext("s1", "the second", reply)
+        val first = h.expectFrame("send")
+        val key = (first["idempotencyKey"] as JsonPrimitive).content
+        ws.send("""{"type":"session","session":${sessionJson(archived = true)}}""")
+        h.await(client.failedSends) { it.isNotEmpty() }
+        ws.send("""{"type":"session","session":${sessionJson(archived = false)}}""")
+        h.serverBarrier(ws)
+        client.sendAgain(key)
+        assertEquals(first["context"], h.expectFrame("send")["context"])
+    }
+
+    @Test
     fun aRowParkedByAnArchiveOutlivesTheThirtyRowCapAndTheSlotKeepsItApart() {
         var store = PendingInput.emptyStore()
         for (i in 0 until 41) store = PendingInput.addRecord(store, "k$i", PendingInput.KIND_SEND, "s1", "t$i", 1L).store

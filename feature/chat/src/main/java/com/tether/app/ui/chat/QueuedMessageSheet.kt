@@ -46,6 +46,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tether.app.client.QUEUE_TEXT_MAX_BYTES
 import com.tether.app.protocol.helpers.QueueWait
 import com.tether.app.protocol.i18n.tr
 import com.tether.app.protocol.model.QueuedMessage
@@ -320,7 +321,9 @@ private fun ColumnScope.QueuedMessageSheetBody(
         val hasFiles = !message.attachments.isNullOrEmpty() || !message.attachmentIds.isNullOrEmpty()
         // A blanked text is not sent; the untouched empty text of a message that is only files is.
         val blocked = editable && edit.value.isBlank() && !(hasFiles && !draftChanged(edit.value, message.text))
-        val offer = offerInterruptAndSend && !blocked
+        // A changed text over the frame's cap would be refused and the action would take the old one: neither is offered.
+        val tooLong = editable && draftChanged(edit.value, message.text) && edit.value.trimEnd().toByteArray(Charsets.UTF_8).size > QUEUE_TEXT_MAX_BYTES
+        val offer = offerInterruptAndSend && !blocked && !tooLong
         // Steer and Interrupt and send carry the typed text: it is saved first, on the same socket (the web's order).
         fun saveFirst() {
             if (editable && edit.dirty && draftChanged(edit.value, message.text)) onSave(edit.value.trimEnd())
