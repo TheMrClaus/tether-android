@@ -82,6 +82,6 @@ class ArchivedComposerTest {
         rule.onNodeWithText("my unsent words").assertIsDisplayed()
         rule.onNodeWithText("Discard typed text").performClick()
         rule.onNodeWithTag(ARCHIVED_DRAFT_TAG).assertDoesNotExist()
-        assertNull(drafts.text("q1"))
+        assertNull(drafts.text("Ab12", "q1"))
     }
 }

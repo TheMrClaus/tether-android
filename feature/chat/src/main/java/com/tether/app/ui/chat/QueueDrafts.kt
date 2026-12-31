@@ -12,49 +12,68 @@ import androidx.compose.runtime.setValue
 import com.tether.app.protocol.model.SessionProjection
 
 /** Text typed for a waiting message. [sent]: what was last sent for it and the server's rows do not show yet. */
-internal data class QueueDraft(val sessionId: String, val text: String, val sent: String? = null)
+internal data class QueueDraft(val text: String, val sent: String? = null)
+
+private data class QueueDraftKey(val server: String, val sessionId: String, val queueId: String)
 
 /**
  * GH #350: what the operator typed in a waiting message's sheet, until the server's rows show it or the operator throws it
- * away. It lives outside the sheet, because an archive takes the sheet away with the composer. By queue id; held in memory.
+ * away. A row that left does not take it. It lives outside the sheet, because an archive takes the sheet away with the
+ * composer. By server, chat and queue id; held in memory (the web loses it on a page reload too).
  */
 @Stable
 class QueueDrafts {
-    private val typed = mutableStateMapOf<String, QueueDraft>()
-    private val held = HashSet<String>()
+    private val typed = mutableStateMapOf<QueueDraftKey, QueueDraft>()
+    private val archived = HashSet<String>()
+
+    /** The last server a composer was drawn for; empty until one is known. */
+    private var server by mutableStateOf("")
 
     /** The queue id whose sheet is on screen: its text is there, so it is not listed a second time. */
     internal var showing by mutableStateOf<String?>(null)
 
+    /** A lost connection has no origin: the last one stays. */
+    internal fun onServer(origin: String?) {
+        if (origin != null && origin != server) server = origin
+    }
+
+    internal fun isFor(origin: String): Boolean = origin == server
+
+    private fun here(key: QueueDraftKey) = key.server == server || key.server.isEmpty()
+
+    private fun find(sessionId: String, queueId: String): QueueDraftKey? =
+        QueueDraftKey(server, sessionId, queueId).takeIf { it in typed }
+            ?: QueueDraftKey("", sessionId, queueId).takeIf { it in typed }
+
+    private fun keyFor(sessionId: String, queueId: String) = find(sessionId, queueId) ?: QueueDraftKey(server, sessionId, queueId)
+
     internal fun keep(sessionId: String, queueId: String, text: String) {
-        typed[queueId] = typed[queueId]?.copy(text = text) ?: QueueDraft(sessionId, text)
+        val key = keyFor(sessionId, queueId)
+        typed[key] = typed[key]?.copy(text = text) ?: QueueDraft(text)
     }
 
     internal fun sent(sessionId: String, queueId: String, text: String) {
-        typed[queueId] = QueueDraft(sessionId, text, sent = text)
+        typed[keyFor(sessionId, queueId)] = QueueDraft(text, sent = text)
     }
 
-    /** Its sheet saw the archive, a held row or a lost connection: the text outlives the row. */
-    internal fun hold(queueId: String) {
-        held.add(queueId)
+    internal fun drop(sessionId: String, queueId: String) {
+        find(sessionId, queueId)?.let { typed.remove(it) }
     }
 
-    internal fun drop(queueId: String) {
-        typed.remove(queueId)
-        held.remove(queueId)
+    /** This chat was on screen archived: a row it still holds was held by the reopen, whatever reason it names. */
+    internal fun sawArchived(sessionId: String) {
+        archived.add(sessionId)
     }
 
-    /** A row that left takes an edit that was never sent with it, unless its sheet was [hold]-ing it. */
-    internal fun rowLeft(queueId: String) {
-        if (typed[queueId]?.sent == null && queueId !in held) drop(queueId)
-    }
+    internal fun wasArchived(sessionId: String): Boolean = sessionId in archived
 
-    internal fun get(queueId: String): QueueDraft? = typed[queueId]
+    internal fun get(sessionId: String, queueId: String): QueueDraft? = find(sessionId, queueId)?.let { typed[it] }
 
-    internal fun text(queueId: String): String? = typed[queueId]?.text
+    internal fun text(sessionId: String, queueId: String): String? = get(sessionId, queueId)?.text
 
     /** (queue id, draft) of one chat. */
-    internal fun of(sessionId: String): List<Pair<String, QueueDraft>> = typed.entries.filter { it.value.sessionId == sessionId }.map { it.key to it.value }
+    internal fun of(sessionId: String): List<Pair<String, QueueDraft>> =
+        typed.entries.filter { it.key.sessionId == sessionId && here(it.key) }.map { it.key.queueId to it.value }
 }
 
 /** The shell provides one for the process; without it each composer holds its own. */
@@ -62,6 +81,12 @@ val LocalQueueDrafts = compositionLocalOf<QueueDrafts?> { null }
 
 @Composable
 internal fun queueDrafts(): QueueDrafts = LocalQueueDrafts.current ?: remember { QueueDrafts() }
+
+/** Keys what is typed from now on by the server this composer is drawn for. */
+@Composable
+internal fun FollowDraftServer(drafts: QueueDrafts, origin: String?) {
+    if (origin != null && !drafts.isFor(origin)) SideEffect { drafts.onServer(origin) }
+}
 
 /** The stored text as a sheet sends it (end trimmed) is not a change (the web's draftChanged). */
 internal fun draftChanged(value: String, stored: String): Boolean = value != stored && value.trimEnd() != stored
@@ -87,5 +112,5 @@ internal fun PruneQueueDrafts(drafts: QueueDrafts, sessionId: String, projection
         val sent = draft.sent
         sent != null && !draftChanged(draft.text, sent) && savedByServer(projection, queueId, sent)
     }
-    if (done.isNotEmpty()) SideEffect { done.forEach { drafts.drop(it.first) } }
+    if (done.isNotEmpty()) SideEffect { done.forEach { drafts.drop(sessionId, it.first) } }
 }

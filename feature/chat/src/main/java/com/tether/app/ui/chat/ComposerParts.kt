@@ -473,13 +473,9 @@ internal fun QueuedMessages(
     // Spec §3 Android 3: the open sheet's row, per session; it closes itself when the row leaves (flushed, withdrawn elsewhere).
     var openId by rememberSaveable(sessionId) { mutableStateOf<String?>(null) }
     val open = queued.withIndex().firstOrNull { it.value.queueId == openId }
-    // A row that left while the chat is open takes an edit that was never sent with it, as before.
+    // The row left: the sheet closes. What was typed for it stays in [QueueDrafts] (GH #350).
     LaunchedEffect(open == null, openId) {
-        val gone = openId
-        if (gone != null && open == null) {
-            drafts.rowLeft(gone)
-            openId = null
-        }
+        if (openId != null && open == null) openId = null
     }
     val focusers = remember { mutableMapOf<String, FocusRequester>() }
     var focusAfter by remember { mutableStateOf<String?>(null) }
@@ -502,7 +498,7 @@ internal fun QueuedMessages(
             index = index, instructionIndex = instructionIndex,
         ).takeIf { !handedOff }
         val operatorRow = !message.isPeer && !message.isHandoverRequest
-        return QueueWait.queueRowSummary(
+        val summary = QueueWait.queueRowSummary(
             message,
             steer = !message.held && operatorRow && QueueWait.isSteered(steerCapable, message) && !holdOf(message) && !refusedOf(message),
             movesToNewSession = move != null && operatorRow && !message.held,
@@ -510,6 +506,12 @@ internal fun QueuedMessages(
             holdByMode = holdOf(message),
             steerRefused = refusedOf(message) && operatorRow,
         )
+        // Tether's own row, listed only while a reopen holds it: never "your message" (the web's kind "system").
+        return if (operatorRow && !message.isOperatorMessage) {
+            summary.copy(kindName = tr("Automatic note, not sent"), sheetTitle = tr("Automatic note"))
+        } else {
+            summary
+        }
     }
     Column(
         Modifier
@@ -596,12 +598,17 @@ internal fun QueuedMessages(
 /** The row's full wait label (spec §3.2 / §4.1a C / tth-y1hv / tth-2zt / #273): the words of `stateDescription` and the sheet's wait paragraph. */
 internal fun queueWaitLabel(message: QueuedMessage, handedOff: Boolean, handoverWaitLabel: String?, steerCapable: Boolean, steerHold: Boolean = false, steerRefused: Boolean = false): String = when {
     handedOff -> handedOffRowLabel(message)
+    isSendOnly(message, handedOff) -> QueueWait.heldReasonLead(message.heldReason) + " " + tr("Send it again, or remove it.")
     message.held -> QueueWait.heldLabel(message)
     handoverWaitLabel != null -> handoverWaitLabel
     message.isHandoverRequest -> HANDOVER_QUEUE_WAIT_COPY
     message.isPeer -> PEER_QUEUE_WAIT_COPY
     else -> QueueWait.queuedLabel(steerCapable, message, hold = steerHold, refused = steerRefused)
 }
+
+/** GH #350: another session's row or Tether's own, held by a reopen: sent as it is, never edited. */
+internal fun isSendOnly(message: QueuedMessage, handedOff: Boolean): Boolean =
+    !handedOff && message.isReopenHeld && !message.isOperatorMessage && !message.isHandoverRequest
 
 /** What committing a queued row's edit does (chat-view.tsx:1433-1441). */
 internal sealed interface QueueCommit {
@@ -610,14 +617,14 @@ internal sealed interface QueueCommit {
     data class Save(val text: String) : QueueCommit
 }
 
-/** Blank removes; a changed text saves trimmed; an unchanged one does nothing. */
+/** An untouched text does nothing, blank or not (a message of only files has none); blank removes; a changed one saves trimmed. */
 internal fun queueCommit(edited: String, serverText: String): QueueCommit {
     // As in the composer: leading space is part of the message, only the end is trimmed.
     val trimmed = edited.trimEnd()
     return when {
+        !draftChanged(edited, serverText) -> QueueCommit.Nothing
         trimmed.isEmpty() -> QueueCommit.Remove
-        trimmed != serverText -> QueueCommit.Save(trimmed)
-        else -> QueueCommit.Nothing
+        else -> QueueCommit.Save(trimmed)
     }
 }
 

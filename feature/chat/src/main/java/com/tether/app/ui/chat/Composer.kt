@@ -364,6 +364,7 @@ fun Composer(
     val hasPicksDrawn = browserPicks?.items?.isNotEmpty() == true
 
     val drafts = queueDrafts()
+    FollowDraftServer(drafts, runActions.origin)
     if (session != null) PruneQueueDrafts(drafts, session.id, projection)
     val activeTurn = projection?.activeTurnId?.let { projection.turnsById[it] }
     val busy = activeTurn != null

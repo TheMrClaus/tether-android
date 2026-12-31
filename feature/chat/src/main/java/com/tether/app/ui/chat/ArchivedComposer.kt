@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,6 +69,7 @@ internal fun ArchivedComposer(
     val type = LocalTetherTypography.current
     val source = LocalArchivedSource.current
     val scope = rememberCoroutineScope()
+    SideEffect { drafts.sawArchived(session.id) }
     var looked by remember(session.id, source) { mutableStateOf<Looked?>(null) }
     var busy by remember(session.id) { mutableStateOf(false) }
     var outcome by remember(session.id) { mutableStateOf<ReopenOutcome?>(null) }
@@ -132,7 +134,11 @@ internal fun ArchivedQueue(queued: List<QueuedMessage>, cannotReopen: Boolean) {
         )
         SelectionContainer {
             Column(verticalArrangement = Arrangement.spacedBy(t.css.spaceXs)) {
-                queued.forEach { Text(it.text, style = type.body, color = t.ink) }
+                queued.forEach { message ->
+                    if (message.text.isNotEmpty()) Text(message.text, style = type.body, color = t.ink)
+                    // A message of only files is its file names.
+                    message.attachments?.forEach { Text(it.name, style = type.body, color = t.muted) }
+                }
             }
         }
     }
@@ -150,7 +156,7 @@ internal fun KeptDrafts(sessionId: String, queued: List<QueuedMessage>, drafts: 
     val clipboard = LocalClipboard.current
     val kept = drafts.of(sessionId).filter { (queueId, draft) ->
         val stored = queued.firstOrNull { it.queueId == queueId }?.text
-        queueId != drafts.showing && (stored == null || draftChanged(draft.text, stored))
+        queueId != drafts.showing && draft.text.isNotBlank() && (stored == null || draftChanged(draft.text, stored))
     }
     if (kept.isEmpty()) return
     Column(Modifier.fillMaxWidth().heightIn(max = 176.dp).verticalScroll(rememberScrollState())) {
@@ -160,7 +166,7 @@ internal fun KeptDrafts(sessionId: String, queued: List<QueuedMessage>, drafts: 
                 Text(text, style = type.body, color = t.ink, modifier = Modifier.testTag(ARCHIVED_DRAFT_TAG))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(t.css.spaceSm)) {
-                TextButton(onClick = { drafts.drop(queueId) }, modifier = Modifier.heightIn(min = 44.dp)) { Text(tr("Discard typed text")) }
+                TextButton(onClick = { drafts.drop(sessionId, queueId) }, modifier = Modifier.heightIn(min = 44.dp)) { Text(tr("Discard typed text")) }
                 TextButton(
                     onClick = { scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("", text))) } },
                     modifier = Modifier.heightIn(min = 44.dp),
