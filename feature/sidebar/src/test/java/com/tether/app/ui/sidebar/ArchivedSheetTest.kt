@@ -51,7 +51,7 @@ class ArchivedSheetTest {
         }
     }
 
-    private fun sheet(source: Source, onOpen: (String) -> Unit = {}) {
+    private fun sheet(source: ArchivedSource, onOpen: (String) -> Unit = {}) {
         rule.setContent {
             TetherTheme(choiceFor(TetherSkin.StudioDark), VisualStyle.LiquidGlass) {
                 ArchivedSheetContent(source, SidebarFixtures.ROOT, SidebarFixtures.NOW, onOpen)
