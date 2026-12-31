@@ -815,6 +815,30 @@ class DraftComposerModelTest {
     }
 
     @Test
+    fun aConfirmedInChatModeSeedsTheNextNewChat() = runTest {
+        val store = InMemoryDraftStore()
+        val h = harness(store = store)
+        h.model.refresh()
+        h.model.onModeConfirmed(ConfirmedMode(A, "claude", "plan"))
+        runCurrent()
+        assertEquals(JsStr("plan"), ((store.readDraftPreferences(A)["providerPreferences"] as JsObj)["claude"] as JsObj)["mode"])
+        h.model.submitChoice(claude, A)
+        assertEquals("plan", h.client.frames.last().permissionMode)
+    }
+
+    @Test
+    fun aConfirmedModeOfAServerNotLoadedYetIsStoredWhenItIs() = runTest {
+        val store = InMemoryDraftStore()
+        val h = harness(store = store)
+        h.model.onModeConfirmed(ConfirmedMode(B, "claude", "plan"))
+        runCurrent()
+        assertEquals(JsObj.EMPTY, store.readDraftPreferences(A))
+        h.model.onOrigin(B)
+        runCurrent()
+        assertEquals(JsStr("plan"), ((store.readDraftPreferences(B)["providerPreferences"] as JsObj)["claude"] as JsObj)["mode"])
+    }
+
+    @Test
     fun aPickMadeWhileTheOriginsPreferencesLoadIsKeptAndNothingIsClobbered() = runTest {
         val gate = CompletableDeferred<Unit>()
         val backing = InMemoryDraftStore()

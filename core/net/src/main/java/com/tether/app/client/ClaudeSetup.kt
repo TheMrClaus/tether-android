@@ -29,10 +29,14 @@ data class SetupWho(val all: Boolean = false, val except: List<String>? = null, 
 @Serializable
 data class SetupAccount(val id: String, val label: String = "", val enabled: Boolean = true, val isDefault: Boolean = false, val skipped: String? = null)
 
-/** [state]: written, pending, missing, own, changed, kept or error. [sha256] is what a choice sends back. */
+/**
+ * [state]: written, pending, missing, own, changed, kept or error. [sha256] is what a choice sends back.
+ * [file]: on `own` with reason `same_name`, the account's other file that holds the agent's name.
+ */
 @Serializable
-data class SetupTarget(val accountId: String, val state: String, val sha256: String? = null, val reason: String? = null)
+data class SetupTarget(val accountId: String, val state: String, val sha256: String? = null, val reason: String? = null, val file: String? = null)
 
+/** A shared rule, or a shared agent: same shape, and only an agent has the last three. */
 @Serializable
 data class SetupRule(
     val id: String,
@@ -47,9 +51,14 @@ data class SetupRule(
     val targets: List<SetupTarget> = emptyList(),
     val adopted: Boolean = false,
     val origin: String? = null,
+    /** The name in an agent's header, which is how Claude knows it. */
+    val agentName: String? = null,
+    val description: String? = null,
+    /** Why an agent's header does not let it be given to an account. */
+    val reason: String? = null,
 )
 
-/** A file in an account's rules folder that Tether did not write. */
+/** A file in an account's rules or agents folder that Tether did not write. */
 @Serializable
 data class SetupHand(
     val accountId: String,
@@ -59,6 +68,8 @@ data class SetupHand(
     val sha256: String = "",
     val adoptable: Boolean = false,
     val reason: String? = null,
+    val agentName: String? = null,
+    val description: String? = null,
 )
 
 @Serializable
@@ -102,6 +113,19 @@ data class SetupView(
     val own: List<SetupOwn> = emptyList(),
 )
 
+/** [skipped] is about the account's agents folder; [SetupAccount.skipped] about its rules folder. */
+@Serializable
+data class SetupAgentAccount(val id: String, val skipped: String? = null)
+
+/** GET /agents. The agents never travel in [SetupView], so they cannot be shown or sent as rules. */
+@Serializable
+data class SetupAgentList(
+    val accounts: List<SetupAgentAccount>,
+    val agents: List<SetupRule>,
+    val hand: List<SetupHand> = emptyList(),
+    val offers: List<SetupOffer> = emptyList(),
+)
+
 @Serializable data class SetupRuleReply(val rule: SetupRule, val text: String)
 @Serializable data class SetupRuleSaved(val rule: SetupRule)
 @Serializable data class SetupRuleDeleted(val removed: List<String> = emptyList(), val left: List<String> = emptyList())
@@ -119,7 +143,8 @@ sealed interface SetupAnswer<out T> {
 
     /**
      * [status] 0: no answer from Tether (nothing sent, unreachable, a sign-in page). [code] and [error] as the
-     * server said them; [rev], [sha256], [text] on `stale` / `file_changed`, [ruleId] on `name_taken`.
+     * server said them; [rev], [sha256], [text] on `stale` / `file_changed`, [ruleId] on `name_taken`, [file]
+     * on `name_in_account`.
      */
     data class Failed(
         val status: Int,
@@ -129,6 +154,7 @@ sealed interface SetupAnswer<out T> {
         val sha256: String? = null,
         val text: String? = null,
         val ruleId: String? = null,
+        val file: String? = null,
     ) : SetupAnswer<Nothing> {
         /** The text is the operator's: never in a log. */
         override fun toString(): String = "SetupAnswer.Failed($status, $code)"
@@ -154,6 +180,15 @@ interface ClaudeSetupApi {
     suspend fun saveInstructions(origin: String, base: String?, text: String?, who: SetupWho?): SetupAnswer<SetupInstructionsSaved>
     suspend fun own(origin: String, accountId: String): SetupAnswer<SetupOwnReply>
     suspend fun saveOwn(origin: String, accountId: String, base: String?, text: String): SetupAnswer<SetupOwnReply>
+
+    /** The shared agents. 404: a server without them; the rules still work. */
+    suspend fun agents(origin: String): SetupAnswer<SetupAgentList> = SetupAnswer.Failed(404)
+
+    /**
+     * The same calls for agents: [rule], [create], [save], [delete], [choose], [adopt], [dismiss] and [file] go
+     * to the /agents routes and answer in the rules' shapes, texts with plain line ends. `paths` is never sent.
+     */
+    val agentRoutes: ClaudeSetupApi get() = Unavailable
 
     /** No client (previews, fakes): nothing is ever sent. */
     object Unavailable : ClaudeSetupApi {

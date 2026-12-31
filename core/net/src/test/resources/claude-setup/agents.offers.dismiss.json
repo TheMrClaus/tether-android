@@ -1,0 +1,11 @@
+{
+  "request": "POST /api/claude-setup/agents/offers/dismiss",
+  "send": {
+    "file": "helper.md",
+    "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+  },
+  "status": 200,
+  "body": {
+    "ok": true
+  }
+}

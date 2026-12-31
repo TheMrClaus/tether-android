@@ -1,0 +1,7 @@
+{
+  "status": 400,
+  "body": {
+    "code": "agent_name_missing",
+    "error": "An agent needs a name in the header between the --- lines."
+  }
+}

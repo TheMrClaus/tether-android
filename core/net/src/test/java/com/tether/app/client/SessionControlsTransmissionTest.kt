@@ -2,6 +2,9 @@ package com.tether.app.client
 
 import com.tether.app.client.SessionControlsGuardTest.Companion.codexRaw
 import com.tether.app.client.SessionControlsGuardTest.Companion.opencodeRaw
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -72,10 +75,86 @@ class SessionControlsTransmissionTest {
         val frames = controlFrames()
         assertEquals(listOf("set-mode", "set-model", "set-reasoning-effort", "set-fast-mode"), frames.map { it.type() })
         assertEquals("plan", frames[0].str("permissionMode"))
-        assertEquals(setOf("type", "sessionId", "permissionMode"), frames[0].keys)
+        assertEquals(setOf("type", "sessionId", "permissionMode", "requestId"), frames[0].keys)
         assertEquals("claude-sonnet-5", frames[1].str("model"))
         assertEquals("high", frames[2].str("reasoningEffort"))
         assertEquals("true", frames[3].str("enabled"))
+    }
+
+    /** W142: the wiring of [LiveModeMemory]: a tap, then the row that shows it. A refused tap is not remembered. */
+    @Test
+    fun aModePickIsConfirmedOnlyByItsRow() {
+        val (client, ws) = connected()
+        val origin = client.consentOrigin.value
+        fun row(mode: String) =
+            """{"type":"session","session":{"id":"s1","provider":"claude","name":"n","cwd":"/w","status":"active","startedAt":1,"updatedAt":2,"endedAt":null,"exitCode":null,"pinned":false,"runtimeArchived":false,"mode":"headless","permissionMode":"$mode"}}"""
+        assertEquals(ControlResult.Sent, client.sessionControl("s1", SessionControl.Mode("plan"), origin))
+        val refused = controlFrames().single().str("requestId")
+        ws.send("""{"type":"error","message":"no","requestId":"$refused"}""")
+        ws.send(row("plan"))
+        assertEquals(ControlResult.Sent, client.sessionControl("s1", SessionControl.Mode("acceptEdits"), origin))
+        ws.send(row("acceptEdits"))
+        val confirmed = runBlocking { withTimeout(10_000) { client.confirmedModes.first() } }
+        assertEquals(ConfirmedMode(origin!!, "claude", "acceptEdits"), confirmed)
+    }
+
+    private fun modeRow(provider: String, engine: String?, fields: String): String {
+        val gen = if (engine != null) ""","engineGeneration":"$engine"""" else ""
+        return """{"type":"session","session":{"id":"s1","provider":"$provider"$gen,"name":"n","cwd":"/w","status":"active","startedAt":1,"updatedAt":2,"endedAt":null,"exitCode":null,"pinned":false,"runtimeArchived":false,"mode":"headless",$fields}}"""
+    }
+
+    private fun firstConfirmed(client: RealTetherClient) = runBlocking { withTimeout(10_000) { client.confirmedModes.first() } }
+
+    /** W142: a pick waiting when the socket goes is dropped, so the next link's row confirms nothing of it. */
+    @Test
+    fun aModePickWaitingWhenTheSocketGoesIsForgotten() {
+        val (client, ws) = connected()
+        assertEquals(ControlResult.Sent, client.sessionControl("s1", SessionControl.Mode("plan"), client.consentOrigin.value))
+        assertEquals(1, controlFrames().size)
+        h.enqueueConnect()
+        ws.close(1001, null)
+        h.await(client.connection) { it == ConnectionState.Disconnected }
+        h.scheduler.await(::isReconnectDelay).fire()
+        val ws2 = h.nextSocket()
+        h.handshake(ws2, ready())
+        h.expectFrame("attach")
+        ws2.send(modeRow("claude", null, """"permissionMode":"plan""""))
+        val origin = client.consentOrigin.value
+        assertEquals(ControlResult.Sent, client.sessionControl("s1", SessionControl.Mode("acceptEdits"), origin))
+        ws2.send(modeRow("claude", null, """"permissionMode":"acceptEdits""""))
+        assertEquals(ConfirmedMode(origin!!, "claude", "acceptEdits"), firstConfirmed(client))
+    }
+
+    /** W142: a failed Codex control result drops the waiting Auto pick. */
+    @Test
+    fun aFailedCodexControlForgetsTheWaitingPick() {
+        val (client, ws) = connected(ready("codex", CODEX_V2), controls = null)
+        ws.send("""{"type":"codex-controls","sessionId":"s1","snapshot":${codexRaw()}}""")
+        h.await(client.codexControls) { it["s1"]?.snapshot != null }
+        val origin = client.consentOrigin.value
+        assertEquals(ControlResult.Sent, client.sessionControl("s1", SessionControl.CodexAutoApprove(true, "catalog-3"), origin))
+        ws.send("""{"type":"codex-control-result","sessionId":"s1","ok":false,"message":"no"}""")
+        ws.send(modeRow("codex", CODEX_V2, """"approvalPolicy":"never","sandboxPolicy":"off""""))
+        h.await(client.sessions) { list -> list.any { it.id == "s1" && it.approvalPolicy == "never" } }
+        assertEquals(ControlResult.Sent, client.sessionControl("s1", SessionControl.CodexAutoApprove(false, "catalog-3"), origin))
+        ws.send(modeRow("codex", CODEX_V2, """"approvalPolicy":"on-request","sandboxPolicy":"workspace-write""""))
+        assertEquals(ConfirmedMode(origin!!, "codex", "default"), firstConfirmed(client))
+    }
+
+    /** W142: a failed OpenCode control result drops the waiting agent pick. */
+    @Test
+    fun aFailedOpencodeControlForgetsTheWaitingPick() {
+        val (client, ws) = connected(ready("opencode", OPENCODE_V2), controls = null)
+        ws.send("""{"type":"opencode-controls","sessionId":"s1","snapshot":${opencodeRaw()}}""")
+        h.await(client.opencodeControls) { it["s1"]?.snapshot != null }
+        val origin = client.consentOrigin.value
+        assertEquals(ControlResult.Sent, client.sessionControl("s1", SessionControl.OpencodeMode("yolo", "oc-1"), origin))
+        ws.send("""{"type":"opencode-control-result","sessionId":"s1","ok":false,"message":"no"}""")
+        ws.send(modeRow("opencode", OPENCODE_V2, """"permissionMode":"yolo""""))
+        h.await(client.sessions) { list -> list.any { it.id == "s1" && it.permissionMode == "yolo" } }
+        assertEquals(ControlResult.Sent, client.sessionControl("s1", SessionControl.OpencodeMode("plan", "oc-1"), origin))
+        ws.send(modeRow("opencode", OPENCODE_V2, """"permissionMode":"plan""""))
+        assertEquals(ConfirmedMode(origin!!, "opencode", "plan"), firstConfirmed(client))
     }
 
     @Test
@@ -90,7 +169,7 @@ class SessionControlsTransmissionTest {
         // ta-coik.7: Auto is offered and goes out on the first call, the web's set-mode (use-tether.ts:1693-1695).
         assertEquals(ControlResult.Sent, client.sessionControl("s1", SessionControl.Mode("bypassPermissions"), origin))
         val auto = controlFrames().single()
-        assertEquals(setOf("type", "sessionId", "permissionMode"), auto.keys)
+        assertEquals(setOf("type", "sessionId", "permissionMode", "requestId"), auto.keys)
         assertEquals("set-mode", auto.str("type"))
         assertEquals("bypassPermissions", auto.str("permissionMode"))
     }

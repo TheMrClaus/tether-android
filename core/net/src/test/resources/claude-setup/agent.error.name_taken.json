@@ -1,0 +1,8 @@
+{
+  "status": 409,
+  "body": {
+    "code": "name_taken",
+    "error": "Another agent with this name reaches the same account.",
+    "ruleId": "3c9a5f10-7b2e-4d64-9f0a-1e8c2b6d4a71"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "status": 400,
+  "body": {
+    "code": "agent_name_invalid",
+    "error": "An agent's name has no colon and 256 characters at most."
+  }
+}

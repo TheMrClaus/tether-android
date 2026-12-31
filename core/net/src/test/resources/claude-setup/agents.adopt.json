@@ -1,0 +1,40 @@
+{
+  "request": "POST /api/claude-setup/agents/adopt",
+  "send": {
+    "files": [
+      {
+        "accountId": "claude-default",
+        "file": "reviewer.md",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    ],
+    "who": {
+      "all": true,
+      "except": []
+    }
+  },
+  "status": 201,
+  "body": {
+    "agent": {
+      "id": "3c9a5f10-7b2e-4d64-9f0a-1e8c2b6d4a71",
+      "name": "reviewer",
+      "file": "reviewer.md",
+      "firstLine": "Review the change.",
+      "lines": 1,
+      "who": {
+        "all": true,
+        "except": []
+      },
+      "rev": 1,
+      "targets": [
+        {
+          "accountId": "claude-default",
+          "state": "written"
+        }
+      ],
+      "adopted": true,
+      "agentName": "reviewer",
+      "description": "Reviews code"
+    }
+  }
+}

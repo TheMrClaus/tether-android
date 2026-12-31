@@ -282,6 +282,9 @@ class DraftComposerModel(
     private var prefsPending: MutableList<(JsObj) -> JsObj>? = null
     private val prefsWrites = Channel<Pair<String, JsObj>>(Channel.UNLIMITED)
 
+    /** W142: confirmed Mode picks of a server whose preferences are not the ones loaded; folded in by [onOrigin]. */
+    private val heldModes = mutableListOf<ConfirmedMode>()
+
     private var submitting = false
     private var pending: PendingCreate? = null
     private var replyTimeout: Job? = null
@@ -338,6 +341,8 @@ class DraftComposerModel(
         prefsOrigin = origin
         preferences = JsObj.EMPTY
         prefsPending = if (origin != null) mutableListOf() else null
+        heldModes.filter { it.origin == origin }.forEach { prefsPending?.add(modePick(it)) }
+        heldModes.removeAll { it.origin == origin }
         refresh()
         if (origin == null) return
         scope.launch {
@@ -378,6 +383,32 @@ class DraftComposerModel(
         prefsPending?.add(pick)
         val origin = prefsOrigin ?: return
         if (prefsPending == null) prefsWrites.trySend(origin to preferences)
+    }
+
+    /**
+     * W142: a Mode picked inside a chat was confirmed (web use-tether.ts remember + draft-preferences changed event). Unlike
+     * [persist] it is stored while a handover is composed too: it is not the composer's pick.
+     */
+    fun onModeConfirmed(confirmed: ConfirmedMode) {
+        if (!persistPicks) return
+        val origin = prefsOrigin
+        if (confirmed.origin != origin) {
+            heldModes.add(confirmed)
+            return
+        }
+        val pick = modePick(confirmed)
+        preferences = pick(preferences)
+        val loading = prefsPending
+        if (loading != null) {
+            loading.add(pick)
+        } else {
+            prefsWrites.trySend(confirmed.origin to preferences)
+            if (_state.value.handover == null) refresh()
+        }
+    }
+
+    private fun modePick(confirmed: ConfirmedMode): (JsObj) -> JsObj = { prefs ->
+        DraftForm.mergeDraftPreferences(prefs, JsStr(confirmed.entryKey), JsObj.of("mode" to JsStr(confirmed.mode)))
     }
 
     /** The current origin's preferences (tests, and the composer sheet's custom models). */

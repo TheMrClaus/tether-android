@@ -1,0 +1,49 @@
+{
+  "request": "POST /api/claude-setup/agents/:id/choice",
+  "send": {
+    "rev": 2,
+    "accountId": "claude-work",
+    "choice": "shared",
+    "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "status": 200,
+  "body": {
+    "agent": {
+      "id": "3c9a5f10-7b2e-4d64-9f0a-1e8c2b6d4a71",
+      "name": "reviewer",
+      "file": "reviewer.md",
+      "firstLine": "Review the change.",
+      "lines": 1,
+      "who": {
+        "all": true,
+        "except": []
+      },
+      "rev": 3,
+      "targets": [
+        {
+          "accountId": "claude-default",
+          "state": "written"
+        }
+      ],
+      "adopted": false,
+      "agentName": "reviewer",
+      "description": "Reviews code"
+    },
+    "saved": {
+      "id": "9d2b7c44-0a1f-4e53-8c6e-5f7a1b3d9e02",
+      "name": "reviewer-own",
+      "file": "reviewer-own.md",
+      "firstLine": "Review the change.",
+      "lines": 1,
+      "who": {
+        "accounts": []
+      },
+      "rev": 1,
+      "targets": [],
+      "adopted": false,
+      "agentName": "reviewer",
+      "description": "Reviews code",
+      "origin": "claude-work"
+    }
+  }
+}

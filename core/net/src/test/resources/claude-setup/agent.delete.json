@@ -1,0 +1,15 @@
+{
+  "request": "DELETE /api/claude-setup/agents/:id",
+  "send": {
+    "rev": 2
+  },
+  "status": 200,
+  "body": {
+    "removed": [
+      "claude-default"
+    ],
+    "left": [
+      "claude-work"
+    ]
+  }
+}

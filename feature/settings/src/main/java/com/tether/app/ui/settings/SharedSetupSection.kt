@@ -59,8 +59,11 @@ internal object SharedSetupTags {
     const val Add = "shared-setup-add"
     const val Instructions = "shared-setup-instructions"
     const val Sync = "shared-setup-sync"
+    const val AddAgent = "shared-setup-add-agent"
     fun rule(id: String) = "shared-setup-rule-$id"
     fun hand(file: String) = "shared-setup-hand-$file"
+    fun agent(id: String) = "shared-setup-agent-$id"
+    fun agentHand(file: String) = "shared-setup-agent-hand-$file"
 }
 
 @Composable
@@ -68,13 +71,21 @@ internal fun SharedSetupSection(controller: SharedSetupController?, narrow: Bool
     SettingsSection("", null, narrow, modifier = Modifier.testTag(SharedSetupTags.Page), last = true) {
         val view = controller?.view
         val failure = controller?.failure
+        // The list a page is drawn from: an agent's pages have the agents' own.
+        val shelf = controller?.let { c ->
+            when (val page = c.page) {
+                is SetupPage.Editor -> c.shelf(page.draft.kind)
+                is SetupPage.Hand -> c.shelf(page.kind)
+                SetupPage.Library -> null
+            }
+        }
         when {
-            controller != null && view != null && controller.page is SetupPage.Editor -> {
+            controller != null && shelf != null && controller.page is SetupPage.Editor -> {
                 val page = controller.page as SetupPage.Editor
-                if (page.draft.kind == SetupKind.Own) SetupOwnPage(controller, page.draft, view) else SetupRulePage(controller, page, view, narrow)
+                if (page.draft.kind == SetupKind.Own) SetupOwnPage(controller, page.draft, shelf) else SetupRulePage(controller, page, shelf, narrow)
                 if (controller.asking) SetupLeaveDialog(controller)
             }
-            controller != null && view != null && controller.page is SetupPage.Hand -> SetupHandPage(controller, controller.page as SetupPage.Hand, view, narrow)
+            controller != null && shelf != null && controller.page is SetupPage.Hand -> SetupHandPage(controller, controller.page as SetupPage.Hand, shelf, narrow)
             controller != null && view != null -> SetupList(controller, view, narrow, onSync)
             failure != null && failure.status == 404 -> Caption(SetupText.libTooOld)
             failure != null -> LoadFailed(failure, narrow, controller::refresh)
@@ -84,14 +95,14 @@ internal fun SharedSetupSection(controller: SharedSetupController?, narrow: Bool
 }
 
 @Composable
-private fun LoadFailed(failure: SetupAnswer.Failed, narrow: Boolean, retry: () -> Unit) {
+private fun LoadFailed(failure: SetupAnswer.Failed, narrow: Boolean, retry: () -> Unit, agent: Boolean = false) {
     val why = when {
-        failure.code == "library_unreadable" -> SetupText.errLibrary
+        failure.code == "library_unreadable" -> if (agent) SetupAgentText.errLibrary else SetupText.errLibrary
         failure.code == "accounts_unreadable" -> SetupText.errAccounts
         failure.status == 403 -> SetupText.errSignIn
         else -> serverSentence(failure.error)
     }
-    CardRow(narrow, SetupText.libFailed, AnnotatedString(SafeText.line(why)), first = true, live = true) {
+    CardRow(narrow, if (agent) SetupAgentText.libFailed else SetupText.libFailed, AnnotatedString(SafeText.line(why)), first = true, live = true) {
         TetherKey(onClick = retry, classes = KeyClasses.ButtonSecondary, icon = TetherIcons.RefreshCw, label = tr("Try again"))
     }
 }
@@ -101,50 +112,32 @@ private fun SetupList(c: SharedSetupController, view: SetupView, narrow: Boolean
     val library = library(view)
     val accounts = view.accounts.associateBy { it.id }
     Caption(SetupText.libIntro, Modifier.padding(bottom = 16.dp))
-    TetherKey(
-        onClick = { c.openNew() },
-        modifier = (if (narrow) Modifier.fillMaxWidth() else Modifier).testTag(SharedSetupTags.Add),
-        classes = KeyClasses.ButtonPrimary,
-        icon = TetherIcons.Plus,
-        label = SetupText.libAdd,
-    )
+    AddKey(SetupText.libAdd, SharedSetupTags.Add, narrow) { c.openNew() }
     c.notice?.let { notice ->
         Caption(noticeText(notice, accounts), Modifier.padding(top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite })
     }
     if (library.single) Caption(SetupText.libOneAccount, Modifier.padding(top = 16.dp))
-    library.offers.forEach { OfferBand(it, c) }
-
-    if (!library.single) Group(SetupText.libShared)
     val instructions = view.instructions
-    ListRow(
-        title = SetupText.libInstructions,
-        sub = if (instructions.exists && instructions.lines > 0) SetupText.libInstructionsSub(instructions.lines) else SetupText.libInstructionsEmpty,
-        end = library.instructionsEnd,
-        tag = SharedSetupTags.Instructions,
-        onClick = c::openInstructions,
-    )
-    library.shared.forEach { RuleRow(it, c) }
-    if (library.empty) {
-        ListRow(SetupText.libEmpty, if (library.single) null else SetupText.libEmptySub(library.total))
+    ItemRows(c, library, SetupKind.Rule) {
+        ListRow(
+            title = SetupText.libInstructions,
+            sub = if (instructions.exists && instructions.lines > 0) SetupText.libInstructionsSub(instructions.lines) else SetupText.libInstructionsEmpty,
+            end = library.instructionsEnd,
+            tag = SharedSetupTags.Instructions,
+            onClick = c::openInstructions,
+        )
     }
-    if (library.notShared.isNotEmpty() || library.hand.isNotEmpty()) {
-        Group(SetupText.libNotShared, SetupText.libNotSharedSub)
-        library.notShared.forEach { RuleRow(it, c) }
-        library.hand.forEach { row ->
-            val reason = row.group.reason
-            ListRow(
-                title = SafeText.line(row.group.file.removeSuffix(".md")),
-                sub = if (reason != null) readReason(reason) else SafeText.line(row.group.firstLine),
-                chip = SetupText.chipHand,
-                end = row.end,
-                tag = SharedSetupTags.hand(row.group.file),
-                onClick = if (reason != null) null else ({ c.openHand(row.group) }),
-            )
+    // A server without shared agents: nothing of the kind is shown or said.
+    val agents = c.agentView
+    val failed = c.agentFailure
+    if (agents != null || failed != null) {
+        Group(SetupAgentText.libTitle, SetupAgentText.libIntro)
+        if (agents != null) {
+            AddKey(SetupAgentText.libAdd, SharedSetupTags.AddAgent, narrow) { c.openNew(kind = SetupKind.Agent) }
+            ItemRows(c, library(agents), SetupKind.Agent)
+        } else if (failed != null) {
+            LoadFailed(failed, narrow, c::refresh, agent = true)
         }
-    }
-    if (library.unused.isNotEmpty()) {
-        Group(SetupText.libNotInUse, SetupText.libNotInUseSub)
-        library.unused.forEach { RuleRow(it, c) }
     }
     Box(Modifier.padding(top = 24.dp)) {
         ListRow(SetupText.libSync, SetupText.libSyncSub, tag = SharedSetupTags.Sync, onClick = onSync)
@@ -152,14 +145,64 @@ private fun SetupList(c: SharedSetupController, view: SetupView, narrow: Boolean
 }
 
 @Composable
-private fun RuleRow(row: SetupRuleRow, c: SharedSetupController) {
+private fun AddKey(label: String, tag: String, narrow: Boolean, onClick: () -> Unit) {
+    TetherKey(
+        onClick = onClick,
+        modifier = (if (narrow) Modifier.fillMaxWidth() else Modifier).testTag(tag),
+        classes = KeyClasses.ButtonPrimary,
+        icon = TetherIcons.Plus,
+        label = label,
+    )
+}
+
+/** One kind's offers and rows: the rules', or the agents'. [first] is the shared instructions. */
+@Composable
+private fun ItemRows(c: SharedSetupController, library: SetupLibrary, kind: SetupKind, first: @Composable () -> Unit = {}) {
+    val agent = kind == SetupKind.Agent
+    library.offers.forEach { OfferBand(it, c, kind) }
+    if (!library.single) Group(SetupText.libShared)
+    first()
+    library.shared.forEach { RuleRow(it, c, kind) }
+    if (library.empty) {
+        ListRow(
+            if (agent) SetupAgentText.libEmpty else SetupText.libEmpty,
+            when {
+                library.single -> null
+                agent -> SetupAgentText.libEmptySub(library.total)
+                else -> SetupText.libEmptySub(library.total)
+            },
+        )
+    }
+    if (library.notShared.isNotEmpty() || library.hand.isNotEmpty()) {
+        Group(SetupText.libNotShared, if (agent) SetupAgentText.libNotSharedSub else SetupText.libNotSharedSub)
+        library.notShared.forEach { RuleRow(it, c, kind) }
+        library.hand.forEach { row ->
+            val reason = row.group.reason
+            ListRow(
+                title = SafeText.line(row.group.file.removeSuffix(".md")),
+                sub = if (reason != null) readReason(reason) else SafeText.line(row.group.firstLine),
+                chip = if (agent) SetupAgentText.chipHand else SetupText.chipHand,
+                end = row.end,
+                tag = if (agent) SharedSetupTags.agentHand(row.group.file) else SharedSetupTags.hand(row.group.file),
+                onClick = if (reason != null) null else ({ c.openHand(row.group, kind) }),
+            )
+        }
+    }
+    if (library.unused.isNotEmpty()) {
+        Group(SetupText.libNotInUse, if (agent) SetupAgentText.libNotInUseSub else SetupText.libNotInUseSub)
+        library.unused.forEach { RuleRow(it, c, kind) }
+    }
+}
+
+@Composable
+private fun RuleRow(row: SetupRuleRow, c: SharedSetupController, kind: SetupKind) {
     ListRow(
         title = SafeText.line(row.rule.name),
-        sub = SafeText.line(row.rule.firstLine),
-        extra = row.rule.paths?.let { SetupText.rowFiles(shownTypes(it)) },
+        sub = SafeText.line(about(row.rule)),
+        extra = row.rule.paths?.let { SetupText.rowFiles(shownTypes(it)) } ?: row.rule.reason?.let(::readReason),
         end = row.end,
-        tag = SharedSetupTags.rule(row.rule.id),
-        onClick = { c.openRule(row.rule.id) },
+        tag = if (kind == SetupKind.Agent) SharedSetupTags.agent(row.rule.id) else SharedSetupTags.rule(row.rule.id),
+        onClick = { c.openRule(row.rule.id, kind = kind) },
     )
 }
 
@@ -186,12 +229,18 @@ internal fun readReason(reason: String): String = when (reason) {
     "not_utf8" -> SetupText.readNotText
     "unreadable" -> SetupText.readUnreadable
     "other_account" -> SetupText.readOtherLink
+    "bad_header" -> SetupAgentText.readBadHeader
+    "no_name" -> SetupAgentText.readNoName
+    "bad_name" -> SetupAgentText.readBadName
+    "no_description" -> SetupAgentText.readNoDescription
+    "same_name" -> SetupAgentText.readSameName
     else -> SetupText.readOther
 }
 
-internal fun setupKeyText(key: SetupKey): String = when (key) {
+/** [agent]: the page is about an agent, for the sentences that would name a rule. */
+internal fun setupKeyText(key: SetupKey, agent: Boolean = false): String = when (key) {
     SetupKey.NameInvalid -> SetupText.ruleNameInvalid
-    SetupKey.NameTaken -> SetupText.ruleNameTaken
+    SetupKey.NameTaken -> if (agent) SetupAgentText.ruleNameTaken else SetupText.ruleNameTaken
     SetupKey.TypesInvalid -> SetupText.ruleTypesInvalid
     SetupKey.TooLong -> SetupText.ruleTooLong
     SetupKey.NotText -> SetupText.readNotText
@@ -199,29 +248,34 @@ internal fun setupKeyText(key: SetupKey): String = when (key) {
     SetupKey.AccountGone -> SetupText.errAccountGone
     SetupKey.AccountSkipped -> SetupText.errAccountSkipped
     SetupKey.SignIn -> SetupText.errSignIn
-    SetupKey.Gone -> SetupText.errGone
+    SetupKey.Gone -> if (agent) SetupAgentText.errGone else SetupText.errGone
     SetupKey.FileChanged -> SetupText.errFileChanged
     SetupKey.LineInline -> SetupText.insInline
     SetupKey.SaveFailed -> SetupText.saveFailed
     SetupKey.Write -> SetupText.errWrite
-    SetupKey.Library -> SetupText.errLibrary
+    SetupKey.Library -> if (agent) SetupAgentText.errLibrary else SetupText.errLibrary
     SetupKey.Accounts -> SetupText.errAccounts
+    SetupKey.HeaderInvalid -> SetupAgentText.readBadHeader
+    SetupKey.AgentNameMissing -> SetupAgentText.readNoName
+    SetupKey.AgentNameInvalid -> SetupAgentText.readBadName
+    SetupKey.DescriptionMissing -> SetupAgentText.readNoDescription
+    SetupKey.NameInAccount -> SetupAgentText.errNameInAccount("")
 }
 
-internal fun refusalText(why: SetupRefusal): String = when (why) {
+internal fun refusalText(why: SetupRefusal, agent: Boolean = false): String = when (why) {
     SetupRefusal.Stale -> SetupText.staleTitle
-    is SetupRefusal.Name -> setupKeyText(why.key)
+    is SetupRefusal.Name -> setupKeyText(why.key, agent)
     SetupRefusal.Types -> SetupText.ruleTypesInvalid
     is SetupRefusal.Text -> setupKeyText(why.key)
-    is SetupRefusal.Bar -> setupKeyText(why.key)
-    is SetupRefusal.Failed -> listOf(SetupText.saveFailed, why.more?.let(::setupKeyText) ?: SafeText.line(serverSentence(why.said)))
+    is SetupRefusal.Bar -> if (why.key == SetupKey.NameInAccount) SetupAgentText.errNameInAccount(SafeText.line(why.file)) else setupKeyText(why.key, agent)
+    is SetupRefusal.Failed -> listOf(SetupText.saveFailed, why.more?.let { setupKeyText(it, agent) } ?: SafeText.line(serverSentence(why.said)))
         .filter { it.isNotEmpty() }.joinToString(" ")
 }
 
 internal fun noticeText(status: SetupStatus, accounts: Map<String, SetupAccount>): String = when (status) {
-    is SetupStatus.OfferDone -> SetupText.offerDone(SafeText.line(status.name))
+    is SetupStatus.OfferDone -> SafeText.line(status.name).let { if (status.agent) SetupAgentText.offerDone(it) else SetupText.offerDone(it) }
     SetupStatus.Managed -> SetupText.accManaged
-    is SetupStatus.Refused -> refusalText(status.why)
+    is SetupStatus.Refused -> refusalText(status.why, status.agent)
     is SetupStatus.Saved -> if (status.done < status.total) SetupText.savePart(status.done, status.total) else SetupText.saveDone(status.done)
     is SetupStatus.UsedShared -> SetupText.ownUseDone(accounts[status.accountId]?.let(::setupAccountName) ?: status.accountId, SafeText.line(status.name))
 }
@@ -308,11 +362,13 @@ private fun Who(end: SetupWhoEnd) {
 
 /** Identical hand-made copies: one question, at most three at a time (spec 3.2). */
 @Composable
-private fun OfferBand(card: SetupOfferCard, c: SharedSetupController) {
+private fun OfferBand(card: SetupOfferCard, c: SharedSetupController, kind: SetupKind) {
+    val agent = kind == SetupKind.Agent
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val shape = RoundedCornerShape(10.dp)
-    val title = SetupText.offerTitle(card.offer.accountIds.size)
+    val count = card.offer.accountIds.size
+    val title = if (agent) SetupAgentText.offerTitle(count) else SetupText.offerTitle(count)
     Column(
         Modifier.fillMaxWidth().padding(top = 16.dp).background(t.violetWash, shape).border(1.dp, t.lineStrong, shape).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -321,20 +377,20 @@ private fun OfferBand(card: SetupOfferCard, c: SharedSetupController) {
             Icon(TetherIcons.Copy, contentDescription = null, tint = t.violetStrong, modifier = Modifier.size(18.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(title, color = t.ink, style = settingsText(type.ui, 14f, 700), modifier = Modifier.semantics { heading() })
-                Text(offerBody(card), color = t.ink, style = settingsText(type.ui, 13f, 400, lineHeight = 1.6f))
+                Text(offerBody(card, agent), color = t.ink, style = settingsText(type.ui, 13f, 400, lineHeight = 1.6f))
             }
         }
-        TetherKey(onClick = { c.accept(card.offer) }, modifier = Modifier.fillMaxWidth(), classes = KeyClasses.ButtonPrimary, enabled = !c.busy, label = SetupText.offerAccept)
-        TetherKey(onClick = { c.dismiss(card.offer) }, modifier = Modifier.fillMaxWidth(), classes = KeyClasses.ButtonSecondary, enabled = !c.busy, label = SetupText.offerLater)
+        TetherKey(onClick = { c.accept(card.offer, kind) }, modifier = Modifier.fillMaxWidth(), classes = KeyClasses.ButtonPrimary, enabled = !c.busy, label = if (agent) SetupAgentText.offerAccept else SetupText.offerAccept)
+        TetherKey(onClick = { c.dismiss(card.offer, kind) }, modifier = Modifier.fillMaxWidth(), classes = KeyClasses.ButtonSecondary, enabled = !c.busy, label = SetupText.offerLater)
     }
 }
 
 /** The sentence with the rule's name in bold, wherever the language puts it. */
-private fun offerBody(card: SetupOfferCard): AnnotatedString = buildAnnotatedString {
+private fun offerBody(card: SetupOfferCard, agent: Boolean): AnnotatedString = buildAnnotatedString {
     val mark = "\u0000"
-    val parts = SetupText.offerBody(mark).split(mark, limit = 2)
+    val parts = (if (agent) SetupAgentText.offerBody(mark) else SetupText.offerBody(mark)).split(mark, limit = 2)
     append(parts[0])
     withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(SafeText.line(card.offer.file.removeSuffix(".md"))) }
     append(parts.getOrElse(1) { "" })
-    if (card.all) append(" ${SetupText.offerNew}")
+    if (card.all) append(" ${if (agent) SetupAgentText.offerNew else SetupText.offerNew}")
 }

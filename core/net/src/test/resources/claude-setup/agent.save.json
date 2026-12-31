@@ -1,0 +1,35 @@
+{
+  "request": "PUT /api/claude-setup/agents/:id",
+  "send": {
+    "rev": 1,
+    "text": "---\nname: reviewer\ndescription: Reviews code\nmodel: opus\n---\n\nReview the change.\n",
+    "who": {
+      "all": true,
+      "except": []
+    }
+  },
+  "status": 200,
+  "body": {
+    "agent": {
+      "id": "3c9a5f10-7b2e-4d64-9f0a-1e8c2b6d4a71",
+      "name": "reviewer",
+      "file": "reviewer.md",
+      "firstLine": "Review the change.",
+      "lines": 1,
+      "who": {
+        "all": true,
+        "except": []
+      },
+      "rev": 2,
+      "targets": [
+        {
+          "accountId": "claude-default",
+          "state": "written"
+        }
+      ],
+      "adopted": false,
+      "agentName": "reviewer",
+      "description": "Reviews code"
+    }
+  }
+}
