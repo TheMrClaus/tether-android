@@ -1,5 +1,9 @@
 package com.tether.app.ui.sidebar
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -15,6 +19,7 @@ import com.tether.app.ui.components.TetherLayoutClass
 import com.tether.app.ui.theme.TetherSkin
 import com.tether.app.ui.theme.TetherTheme
 import com.tether.app.ui.theme.VisualStyle
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -70,6 +75,33 @@ class ArchivedSheetTest {
         rule.waitForIdle()
         assertEquals(listOf("a1"), source.reopened)
         assertEquals("a1", opened)
+    }
+
+    @Test fun aReopenFromSearchOpensEvenWhenItsRowIsGoneFirst() {
+        val old = chat("Zz99", "First chat")
+        val answer = CompletableDeferred<ReopenOutcome>()
+        val source = object : ArchivedSource {
+            override suspend fun page(query: String, before: String?): ArchivedPage = ArchivedPage.Ok(emptyList(), null)
+            override suspend fun reopen(sessionId: String): ReopenOutcome = answer.await()
+        }
+        var state by mutableStateOf(
+            SidebarFixtures.state(listOf(old), query = "zz99").copy(archivedListed = true, archivedSessions = listOf(old)),
+        )
+        var opened: String? = null
+        rule.setContent {
+            TetherTheme(choiceFor(TetherSkin.StudioDark), VisualStyle.LiquidGlass) {
+                val scope = rememberCoroutineScope()
+                ArchivedEntry(state, emptySet(), source, scope, onOpenSheet = {}, onOpen = { opened = it })
+            }
+        }
+        rule.onNodeWithTag(ArchivedTags.reopen("Zz99")).performClick()
+        rule.waitForIdle()
+        state = state.copy(archivedSessions = emptyList())
+        rule.waitForIdle()
+        rule.onNodeWithTag(ArchivedTags.reopen("Zz99")).assertDoesNotExist()
+        answer.complete(ReopenOutcome.Opened("Zz99"))
+        rule.waitForIdle()
+        assertEquals("Zz99", opened)
     }
 
     @Test fun restartNeededIsAPlainSentence() {

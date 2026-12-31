@@ -64,6 +64,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -559,11 +560,13 @@ private fun SidebarContent(
             item(key = "add-workspace") { AddWorkspaceRow(actions.onBrowseWorkspace, compact) }
         }
 
+        val reopenScope = rememberCoroutineScope()
         if (!view.attentionOn && state.archivedListed) {
             ArchivedEntry(
                 state = state,
                 matched = view.archived.mapNotNull { it.live?.id }.toSet(),
                 source = archivedSource,
+                scope = reopenScope,
                 onOpenSheet = { archivedSheet = true },
                 onOpen = actions.onSelectSession,
             )

@@ -40,6 +40,7 @@ import com.tether.app.protocol.model.AgentSession
 import com.tether.app.ui.components.TetherSheet
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.LocalTetherTypography
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -76,6 +77,8 @@ internal fun ArchivedEntry(
     state: SidebarState,
     matched: Set<String>,
     source: ArchivedSource,
+    /** The sidebar's: the list push that takes a reopened row away must not cancel its own request and navigation. */
+    scope: CoroutineScope,
     onOpenSheet: () -> Unit,
     onOpen: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -102,7 +105,7 @@ internal fun ArchivedEntry(
                         ArchivedTitle(session, Format.relativeTimeAgo(session.updatedAt.toDouble(), state.now.toDouble()), state.workspaceRoot) { onOpen(session.id) }
                         // What the row already says about itself hides the button; the server judges the rest at the press.
                         if (session.handedOffTo.isNullOrEmpty() && Archived.barRefusal(session.provider, session.readOnly, null) == null) {
-                            ReopenControl(session, source, onOpen)
+                            ReopenControl(session, source, scope, onOpen)
                         }
                     }
                 }
@@ -138,10 +141,9 @@ private fun ArchivedTitle(session: AgentSession, time: String, workspaceRoot: St
 
 /** The Reopen button and, when it does not work, the reason in its place or under it. */
 @Composable
-private fun ReopenControl(session: AgentSession, source: ArchivedSource, onOpen: (String) -> Unit) {
+private fun ReopenControl(session: AgentSession, source: ArchivedSource, scope: CoroutineScope, onOpen: (String) -> Unit) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    val scope = rememberCoroutineScope()
     var busy by remember(session.id) { mutableStateOf(false) }
     var outcome by remember(session.id) { mutableStateOf<ReopenOutcome?>(null) }
     val refused = outcome as? ReopenOutcome.Refused
@@ -275,7 +277,7 @@ internal fun ArchivedSheetContent(
                 Column(Modifier.fillMaxWidth()) {
                     ArchivedTitle(session, Format.relativeTimeAgo((session.lastMessageAt ?: session.startedAt).toDouble(), now.toDouble()), workspaceRoot) { open(session.id) }
                     if (row.reopen.ok) {
-                        ReopenControl(session, source, open)
+                        ReopenControl(session, source, scope, open)
                     } else {
                         Text(Archived.reason(row.reopen.code, session.provider), style = css(type.ui, 0.72f, 400), color = t.muted)
                         val successor = row.reopen.successor
