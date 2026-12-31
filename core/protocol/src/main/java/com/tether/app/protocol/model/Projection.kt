@@ -438,7 +438,10 @@ data class QueuedMessage(
      * The rows the composer queue lists (lib/queued-message.ts operatorQueuedMessages): the operator's drafts, the handover
      * instruction row and (tth-y1hv) a peer session's message, in order. A peer row is visible and withdrawable, never editable.
      */
-    val isListedInComposer: Boolean get() = isOperatorMessage || isHandoverRequest || isPeer
+    val isListedInComposer: Boolean get() = isOperatorMessage || isHandoverRequest || isPeer || isReopenHeld
+
+    /** tth-w641 (queued-message.ts isReopenHeldQueuedMessage): queued before an archive, held by the reopen. Listed whatever its origin. */
+    val isReopenHeld: Boolean get() = held && heldReason == "reopened"
 }
 
 /** v133 (issue #211): lib/queued-message.mjs, the queued-message provenance vocabulary. */
