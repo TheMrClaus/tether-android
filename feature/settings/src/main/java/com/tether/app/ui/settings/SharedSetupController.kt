@@ -544,6 +544,8 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
         route = null
         cameBack = null
         sharing = null
+        // What was answered there is not said on the next page.
+        notice = null
     }
 
     fun ask(key: String?) {
@@ -1027,6 +1029,13 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
     private fun unread(serial: Int, said: SetupTheirs? = null) =
         amend(serial) { it.copy(saving = false, theirs = SetupTheirs(said?.text, said?.rev, said?.sha256, unread = true)) }
 
+    /** A skill deleted meanwhile has no newer version to pick: no band. His draft stays, and the bar says it is gone. */
+    private fun deletedSkill(sent: SetupDraft, failed: SetupAnswer.Failed?): Boolean {
+        if (sent.kind != SetupKind.Skill || failed == null || failed.status != 404) return false
+        amend(sent.serial) { it.copy(saving = false, theirs = null, refused = refusal(failed)) }
+        return true
+    }
+
     /** A refused write. True when it was sent again and taken. */
     private suspend fun refused(sent: SetupDraft, answer: SetupAnswer.Failed, again: Boolean): Boolean {
         if (answer.code == "unknown_account" && !again) {
@@ -1036,9 +1045,10 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
         }
         val why = refusal(answer)
         if (why == SetupRefusal.Stale) {
-            val read = read(sent)
+            var failed: SetupAnswer.Failed? = null
+            val read = read(sent) { failed = it }
             if (read == null) {
-                unread(sent.serial, SetupTheirs(answer.text, answer.rev, answer.sha256))
+                if (!deletedSkill(sent, failed)) unread(sent.serial, SetupTheirs(answer.text, answer.rev, answer.sha256))
             } else {
                 settle(sent, read.first, read.second, stale = true)
             }
@@ -1101,8 +1111,12 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
         val at = nav
         start(sent.serial)
         scope.launch {
-            val read = writing(sent.serial) { read(sent) }
-            if (read == null) return@launch
+            var failed: SetupAnswer.Failed? = null
+            val read = writing(sent.serial) { read(sent) { failed = it } }
+            if (read == null) {
+                deletedSkill(sent, failed)
+                return@launch
+            }
             settle(sent, read.first, read.second, stale = true)
             if (at == nav && draft?.serial == sent.serial) then()
         }
