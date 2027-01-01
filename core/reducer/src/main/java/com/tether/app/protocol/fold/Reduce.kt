@@ -123,6 +123,8 @@ internal fun reduceEvent(state: JsObj, event: JsObj): JsObj {
 private fun foldV156(state: JsObj, event: JsObj, type: String): JsObj {
     // v175 (GH #293): the new-session proposal and its state carrier.
     if (type == "session_proposal" || type == "session_proposal_updated") return foldProposal(state, event, type)
+    // W149 (events.ts account_auth_cleared): a sign-in or sign-out done in Tether ends the standing `accountAuth`.
+    if (type == "account_auth_cleared") return if (isNullish(state["accountAuth"])) state else state.put("accountAuth", JsNull)
     if (type != "background_terminals_changed") return state
     val raw = (event["count"] as? JsNum)?.value
     val count = if (raw != null && raw.isFinite()) maxOf(0.0, kotlin.math.floor(raw)) else 0.0

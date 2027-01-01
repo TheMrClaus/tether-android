@@ -235,8 +235,12 @@ private fun ChatTranscriptBody(
     val proposalViewport = remember { TranscriptViewport() }
     proposalViewport.scrollBy = { delta -> listState.scrollBy(delta) }
     val observer = LocalChatDerivationObserver.current
-    val rowInputs = remember(projection, tree, showThinking, zone, richCodex, groupToggles.version, showApprovals, consentSessionId, observer, handedOffFrom, handoverV151, proposalCard, restartLive, newSince) {
-        ChatRowsInputs(projection, tree, showThinking, zone, richCodex, showApprovals, consentSessionId, observer, handedOffFrom, handoverV151, proposalCard, restartLive, newSince)
+    val signedOutNotices = LocalSignedOutNotices.current
+    val signedOut = signedOutNotices?.let { notices ->
+        SignedOutRow(consentSessionId ?: projection.tetherSessionId, projection.accountAuth, projection.turnOrder.lastOrNull()).takeIf(notices::shows)
+    }
+    val rowInputs = remember(projection, tree, showThinking, zone, richCodex, groupToggles.version, showApprovals, consentSessionId, observer, handedOffFrom, handoverV151, proposalCard, restartLive, newSince, signedOut) {
+        ChatRowsInputs(projection, tree, showThinking, zone, richCodex, showApprovals, consentSessionId, observer, handedOffFrom, handoverV151, proposalCard, restartLive, newSince, signedOut)
     }
     val rows = rememberDerived(
         sessionKey = consentSessionId ?: projection.tetherSessionId,
@@ -818,7 +822,7 @@ internal val ChatItem.selectableText: Boolean
         is ChatItem.Approval, is ChatItem.Question, is ChatItem.RateLimit,
         is ChatItem.ProviderNotice, is ChatItem.Compaction, is ChatItem.SessionNotice, is ChatItem.Proposal, is ChatItem.RestartLive,
         -> true
-        is ChatItem.LoadEarlier, is ChatItem.ToolGroup, is ChatItem.BgCommand, is ChatItem.Task, is ChatItem.NewSince -> false
+        is ChatItem.LoadEarlier, is ChatItem.SignedOut, is ChatItem.ToolGroup, is ChatItem.BgCommand, is ChatItem.Task, is ChatItem.NewSince -> false
     }
 
 @Composable
@@ -876,6 +880,7 @@ private fun ChatRowContent(
             is ChatItem.TurnReview -> CodexReviewCard(item.review)
             is ChatItem.BgCommand -> BackgroundCommandChip(item.command) { onOpenCommand(item.command.commandId) }
             is ChatItem.SessionError -> SessionErrorRow(item.text, item.ts, zone)
+            is ChatItem.SignedOut -> LocalSignedOutNotices.current?.Notice(item.row)
             is ChatItem.Proposal -> ProposalCard(item.proposal)
             is ChatItem.Task -> TaskRow(item.model)
         }

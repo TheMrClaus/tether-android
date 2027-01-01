@@ -7,6 +7,7 @@ internal fun PtTable.ptBrSettings() {
     ptBrSettings1()
     ptBrSettings2()
     ptBrSettings3()
+    ptBrSettingsAccountSignIn()
 }
 
 private fun PtTable.ptBrSettings1() {
@@ -50,7 +51,6 @@ private fun PtTable.ptBrSettings1() {
     text("Add", "Adicionar")
     text("Add API key account", "Adicionar conta com chave de API")
     text("Add Claude account", "Adicionar conta do Claude")
-    text("Add a Claude account", "Adicionar uma conta do Claude")
     text("Add a node", "Adicionar um nó")
     text("Add a passkey", "Adicionar uma chave de acesso")
     text("Add a passkey before turning off the password", "Adicione uma chave de acesso antes de desativar a senha")
@@ -637,7 +637,7 @@ private fun PtTable.ptBrSettings2() {
     text("Paste API key…", "Cole a chave de API…")
     text("Paste a fine-grained or classic PAT.", "Cole um PAT fine-grained ou clássico.")
     text("Paste a one-year token for {title}", "Colar um token de um ano para {title}")
-    text("Paste authorization code…", "Cole o código de autorização…")
+    text("Paste authorization code…", "Cole o código…")
     text("Paste one", "Colar um")
     text("Paste the code Anthropic gave you below.", "Cole abaixo o código que a Anthropic deu a você.")
     text("Paste the code Anthropic shows after you approve access.", "Cole o código que a Anthropic mostra depois que você aprova o acesso.")
@@ -1046,6 +1046,9 @@ private fun PtTable.ptBrSettings3() {
     text("Up to date", "Em dia")
     text("Update all ({updatableCount})", "Atualizar tudo ({updatableCount})")
     text("Update key", "Atualizar chave")
+    text("Signed in to {program}. You can send your message again.", "Você entrou no {program}. Já pode enviar sua mensagem novamente.")
+    text("{program} did not accept the API key of the account {account}. Update the key, then send your message again.", "O {program} não aceitou a chave de API da conta {account}. Atualize a chave e envie sua mensagem novamente.")
+    text("{program} is signed out for the account {account}. Sign in, then send your message again.", "O {program} está desconectado na conta {account}. Entre e envie sua mensagem novamente.")
     text("Update to v{line}", "Atualizar para v{line}")
     text("Update v{line}", "Atualizar v{line}")
     text("Update {provider}", "Atualizar {provider}")
@@ -1261,4 +1264,25 @@ private fun PtTable.ptBrSettings3() {
     plural("{n} model", "{n} models", "{n} modelo", "{n} modelos", ptZero = "{n} modelos")
     plural("{n} of {total} detected", "{n} of {total} detected", "{n} de {total} detectado", "{n} de {total} detectados", ptZero = "{n} de {total} detectados")
     plural("{n} offence", "{n} offences", "{n} ocorrência", "{n} ocorrências", ptZero = "{n} ocorrências")
+}
+
+// W149 (tth-ls5d): sign-in from Settings > Accounts.
+private fun PtTable.ptBrSettingsAccountSignIn() {
+    text("{program} is not installed on this computer. Install it under Providers, then sign in here.", "O {program} não está instalado neste computador. Instale-o em Provedores e depois entre por aqui.")
+    text("{program} has no sign-in. It uses an API key: add an account with your key under Providers.", "O {program} não tem login. Ele usa uma chave de API: adicione uma conta com a sua chave em Provedores.")
+    text("No {program} account yet. Add one under Providers, then sign in here.", "Ainda não há conta do {program}. Adicione uma em Provedores e depois entre por aqui.")
+    text("To use another {program} account, add it under Providers.", "Para usar outra conta do {program}, adicione-a em Provedores.")
+    text("Open Providers", "Abrir Provedores")
+    text("Add an account", "Adicionar uma conta")
+    text("Choose a program", "Escolha um programa")
+    text("Every program installed on this computer. Choose one, then sign in.", "Todos os programas instalados neste computador. Escolha um e entre.")
+    text("Sign in to {program}", "Entrar no {program}")
+    text("Open {program}", "Abrir {program}")
+    text("Not in this list? Install the program under Providers.", "Não está na lista? Instale o programa em Provedores.")
+    text("Choose a program, then sign in", "Escolha um programa e entre")
+    text("Sign-in and accounts", "Login e contas")
+    text("This profile has no account of its own in Tether. Add or sign in to a Claude account under Connect accounts.", "Este perfil não tem uma conta própria no Tether. Adicione ou entre em uma conta do Claude em Conectar contas.")
+    text("Sign-in state, account actions, and keys for this program.", "Estado do login, ações da conta e chaves deste programa.")
+    text("Open", "Abrir", ctx = "program")
+    text("Loading accounts…", "Carregando contas…")
 }

@@ -64,6 +64,8 @@ data class SessionProjection(
     val mcpHealth: Map<String, McpHealthProjection> = emptyMap(),
     val rateLimit: RateLimitState? = null,
     val rateLimitResume: RateLimitResumeState? = null,
+    /** W149 (tth-ls5d): the account this session runs on is signed out; null = not. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val accountAuth: AccountAuthState? = null,
     val todo: TodoProjection? = null,
     val status: String = Vocab.SESSION_READY,
     val lastTurnOutcome: String? = null,
@@ -152,6 +154,8 @@ data class TurnProjection(
     val error: String? = null,
     /** v159 (tth-5i8m): why the turn ended when the server says so: "auth_expired" | "usage_limit" | "interrupted" | "engine_restart". Raw; absent = none. */
     @EncodeDefault(EncodeDefault.Mode.NEVER) val errorCause: String? = null,
+    /** W149 (tth-ls5d): where to sign in again for this turn's `auth_expired`; absent from an older server. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val errorSignIn: SignInTarget? = null,
     /** v167: "notice" on a turn the boot reconcile ended as cut off by a Tether restart when nothing starts on its own after it; absent otherwise. */
     @EncodeDefault(EncodeDefault.Mode.NEVER) val restartResume: String? = null,
     /** v183 (W110 Fork from here): the engine's fork point of this turn, from turn_end / cancelled `.forkAnchor`; absent = none recorded. */
@@ -169,6 +173,17 @@ data class TurnProjection(
      */
     @EncodeDefault(EncodeDefault.Mode.NEVER) val contentVersion: Int? = null,
 )
+
+/**
+ * W149 (protocol-schema-w4 signInTargetSchema): the account as the `/api/providers/:p/accounts` routes name it (incl.
+ * "<provider>-host-default"). [method] is "sign_in" or "api_key" (the key has to be replaced, there is nothing to sign in).
+ */
+@Serializable
+data class SignInTarget(val provider: String = "", val accountId: String = "", val method: String = "sign_in")
+
+/** W149 (accountAuthStateSchema): [turnId] is null for a turn-less error. */
+@Serializable
+data class AccountAuthState(val status: String = "expired", val turnId: String? = null, val signIn: SignInTarget? = null)
 
 @Serializable
 data class TurnRun(val index: Int, val startedAt: Long, val tokensStart: Long)
