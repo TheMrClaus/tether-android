@@ -253,6 +253,33 @@ class SharedSetupSkillsTest {
         assertTrue("${other.notice}", other.notice is SetupStatus.SkillRefused)
     }
 
+    @Test fun movingToAnotherPageDropsWhatASkillAnswered() {
+        val api = SkillSetup(SetupAnswer.Ok(reply()))
+        api.answers += SetupAnswer.Failed(500, "write_failed")
+        val setup = controllerOf(api)
+        setup.shareSkill(WORK, "mine")
+        assertTrue("${setup.notice}", setup.notice is SetupStatus.SkillRefused)
+        setup.moved()
+        assertNull(setup.notice)
+    }
+
+    @Test fun aSkillDeletedDuringAStaleSaveLeavesNoBandAndKeepsTheDraft() {
+        val api = SkillSetup(SetupAnswer.Ok(reply()))
+        val setup = controllerOf(api)
+        setup.openSkill("alpha")
+        val mine = SetupWho.everyone(listOf(WORK))
+        setup.edit { it.copy(listOpen = true, who = mine) }
+        api.list = SetupAnswer.Ok(reply(emptyList()))
+        api.answers += SetupAnswer.Failed(409, "stale")
+        setup.save()
+        val draft = setup.skillDraft()
+        assertNull(draft.theirs)
+        assertEquals(mine, draft.who)
+        assertEquals(false, draft.saving)
+        assertEquals(SetupSkillText.gone, removedReason(draft, VIEW, setup.skillNames))
+        assertEquals(false, setup.canSave())
+    }
+
     @Test fun aSaveSaysWhoStillHasItAfterTheCount() {
         val api = SkillSetup(SetupAnswer.Ok(reply()))
         val setup = controllerOf(api)
