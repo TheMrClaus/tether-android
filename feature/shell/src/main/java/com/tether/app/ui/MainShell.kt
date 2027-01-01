@@ -181,14 +181,20 @@ internal fun resolvedWorkspaceLabel(
     ?.let(Format::projectName)
     ?: tr("Workspace", ctx = "title")
 
-/** dashboard.tsx:2644: the session's workspace is the deepest sidebar workspace holding its list home (the [cwd] passed in) (the kept ones, then the current one), else the cwd itself. */
+/**
+ * The folder name at the top of an open chat (tth-v1jc, owner's choice): the session's own list home (the [cwd] passed in),
+ * also when a listed folder holds it. An [isolated] worktree session keeps the earlier text, that of the web's
+ * dashboard.tsx:2644: the deepest sidebar workspace holding [cwd] (the kept ones, then the current one), else [cwd].
+ */
 internal fun sessionWorkspaceName(
     cwd: String,
+    isolated: Boolean,
     picked: String?,
     settings: com.tether.app.protocol.ServerMessage.ServerSettings?,
     preferences: com.tether.app.ui.prefs.TetherPreferences,
     workspaceRoot: String?,
 ): String {
+    if (!isolated) return Format.projectName(cwd)
     val current = com.tether.app.ui.sidebar.SidebarController.resolveCurrentWorkspace(picked, preferences, workspaceRoot)
     val listed = com.tether.app.ui.sidebar.SidebarModel.sidebarWorkspaces(com.tether.app.ui.sidebar.SidebarController.pinnedWorkspacesOf(settings, preferences), current)
     return Format.projectName(com.tether.app.ui.sidebar.SidebarModel.workspaceGroupFor(cwd, listed) ?: cwd)
@@ -1047,7 +1053,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
         // dashboard.tsx:1446: the rail belongs to Sessions (and Scheduled); the Overview is full width.
         val showRail = (view == DashboardView.Sessions || view == DashboardView.Scheduled) && !usageOpen
         // One folder label for the phone bar and the tablet header.
-        val sessionWorkspace: (AgentSession) -> String = { open -> sessionWorkspaceName(listHomes.of(open), pickedWorkspace, serverSettings, workspacePreferences, workspaceRoot) }
+        val sessionWorkspace: (AgentSession) -> String = { open -> sessionWorkspaceName(listHomes.of(open), open.worktree != null, pickedWorkspace, serverSettings, workspacePreferences, workspaceRoot) }
         CompositionLocalProvider(com.tether.app.ui.shell.LocalShellFreshness provides shellFreshness, com.tether.app.ui.chat.LocalBrowserOpenState provides browserOpenState) {
         // ta-ncrz: the pane's flag, Full screen and channel sit above the shell switch, so crossing the expanded breakpoint keeps them.
         com.tether.app.ui.chat.ProvideBrowserPaneSession(session?.id) {

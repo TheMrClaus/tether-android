@@ -109,7 +109,7 @@ fun ExpandedShell(
      * the top bar: no rail, no resize handle, no expand dock (and no inspector: no session shows).
      */
     showRail: Boolean = true,
-    /** The workspace the session header names before the session (dashboard.tsx:2644: `projectName(workspaceGroupFor(cwd) ?? cwd)`). */
+    /** The folder the session header names before the session (MainShell's `sessionWorkspaceName`; the web's slot is dashboard.tsx:2644). */
     sessionWorkspace: (AgentSession) -> String = { com.tether.app.ui.util.projectName(SessionListHome.homeOf(it)) },
 ) {
     RecompositionProbe("ExpandedShell")

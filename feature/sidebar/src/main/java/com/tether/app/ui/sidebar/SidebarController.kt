@@ -170,18 +170,32 @@ class SidebarController(
 
     /** dashboard.tsx:1119-1131 — "Add workspace": current AND kept, unfolded, written owner-level. */
     fun chooseWorkspace(cwd: String, pinned: List<String>, current: String?) {
-        val next = SidebarWorkspaces.pinWorkspace(JsArr.of(pinned.map { JsStr(it) }), JsStr(cwd))
-        updatePreferences { it.copy(pinnedProjects = next, collapsedWorkspaces = it.collapsedWorkspaces - cwd) }
-        client.setPinnedWorkspaces(next)
-        if (cwd != current) makeCurrent(cwd, SidebarModel.sidebarWorkspaces(next, cwd))
+        writePinned({ withPin(it, cwd) }) { it.copy(collapsedWorkspaces = it.collapsedWorkspaces - cwd) }
+        if (cwd != current) makeCurrent(cwd, SidebarModel.sidebarWorkspaces(withPin(pinned, cwd), cwd))
     }
 
     /** dashboard.tsx:1147-1155 — pin/unpin a block, on this device and owner-level. */
     fun togglePinned(cwd: String, pinned: List<String>) {
         if (cwd.isEmpty()) return
-        val next = if (cwd in pinned) pinned - cwd else pinned + cwd
-        updatePreferences { it.copy(pinnedProjects = next) }
-        client.setPinnedWorkspaces(next)
+        // [pinned] is what the star showed: it decides pin or unpin, never the rest of the list.
+        val unpin = cwd in pinned
+        writePinned({ if (unpin) it - cwd else withPin(it, cwd) })
+    }
+
+    private fun withPin(pinned: List<String>, cwd: String): List<String> =
+        SidebarWorkspaces.pinWorkspace(JsArr.of(pinned.map { JsStr(it) }), JsStr(cwd))
+
+    /**
+     * Change the pin list inside the store's own update, so [change] starts from the STORED list (or the
+     * server's, once it holds one), never from a UI snapshot that may not have been read yet. The server
+     * is sent the same list that is stored.
+     */
+    private fun writePinned(change: (List<String>) -> List<String>, also: (TetherPreferences) -> TetherPreferences = { it }) {
+        updatePreferences { stored ->
+            val next = change(pinnedWorkspacesOf(client.serverSettings.value, stored))
+            client.setPinnedWorkspaces(next)
+            also(stored.copy(pinnedProjects = next))
+        }
     }
 
     /** dashboard.tsx:1133-1137. */

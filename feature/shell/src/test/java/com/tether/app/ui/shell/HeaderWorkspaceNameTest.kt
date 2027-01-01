@@ -41,12 +41,12 @@ import androidx.test.core.app.ApplicationProvider
 import com.tether.app.client.TetherClient
 import com.tether.app.protocol.ServerMessage
 import com.tether.app.protocol.model.AgentSession
+import com.tether.app.protocol.model.WorktreeInfo
 import com.tether.app.protocol.reduce.freshTree
 import com.tether.app.ui.MainShell
 import com.tether.app.ui.TetherViewModel
 import com.tether.app.ui.prefs.TetherPreferences
 import com.tether.app.ui.prefs.UiPrefs
-import com.tether.app.ui.sessionWorkspaceName
 import com.tether.app.ui.theme.LocalTetherTokens
 import com.tether.app.ui.theme.TetherSkin
 import com.tether.app.ui.theme.TetherTheme
@@ -59,7 +59,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -410,16 +409,6 @@ class HeaderWorkspaceNameTest {
         h.show("a", width = 768, badge = true)
         assertEquals("a", h.shown(HeaderWorkspaceTextTag, "a"))
     }
-
-    /** dashboard.tsx:2644: the deepest sidebar workspace holding the cwd (kept ones, then the current one), else the cwd. */
-    @Test fun theNameIsTheSidebarWorkspacesNotTheRootFoldersName() {
-        fun settings(vararg pinned: String) = ServerMessage.ServerSettings(JsonObject(mapOf("pinnedWorkspaces" to JsonArray(pinned.map(::JsonPrimitive)))), emptyMap(), false, emptyList(), JsonObject(emptyMap()))
-        val prefs = TetherPreferences.Default
-        assertEquals("tether", sessionWorkspaceName("/home/u/git/tether/lib/x", null, settings("/home/u/git", "/home/u/git/tether"), prefs, "/home/u"))
-        assertEquals("git", sessionWorkspaceName("/home/u/git/other", "/home/u/git", null, prefs, "/home/u"))
-        assertEquals("no listed workspace holds it: the folder itself", "scratch", sessionWorkspaceName("/tmp/scratch", null, null, prefs, "/home/u"))
-        assertNotNull(sessionWorkspaceName("/", null, null, prefs, null).takeIf { it == "Root" })
-    }
 }
 
 /** The shell hands the header the session's workspace (dashboard.tsx:2644). */
@@ -437,7 +426,7 @@ class HeaderWorkspaceNameShellTest {
     }
 }
 
-/** The real MainShell wiring: the header names the session's sidebar workspace, not the session's folder. */
+/** The real MainShell wiring: the header names the session's own folder (tth-v1jc). */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w1280dp-h800dp-mdpi")
 class HeaderWorkspaceNameMainShellTest {
@@ -465,8 +454,8 @@ class HeaderWorkspaceNameMainShellTest {
             .config[SemanticsProperties.Text].joinToString("")
     }
 
-    @Test fun aFolderInsideAKeptWorkspaceIsNamedByTheWorkspace() {
-        assertEquals("web", drawnWorkspace("/w/apps/web/src", "/w/apps/web"))
+    @Test fun aFolderInsideAKeptWorkspaceIsNamedByItself() {
+        assertEquals("src", drawnWorkspace("/w/apps/web/src", "/w/apps/web"))
     }
 
     @Test fun aFolderNoListedWorkspaceHoldsIsNamedByItself() {
@@ -488,8 +477,8 @@ class PhoneBarWorkspaceNameMainShellTest {
     }
 
     /** What the status line reads out: "<status>, <folder>". */
-    private fun barLine(cwd: String, listCwd: String? = null): String {
-        val session = AgentSession(id = "s1", provider = "claude", name = "Wired", cwd = cwd, listCwd = listCwd, status = "ready", startedAt = 1, updatedAt = 1)
+    private fun barLine(cwd: String, listCwd: String? = null, worktree: WorktreeInfo? = null): String {
+        val session = AgentSession(id = "s1", provider = "claude", name = "Wired", cwd = cwd, listCwd = listCwd, worktree = worktree, status = "ready", startedAt = 1, updatedAt = 1)
         val base = ShellConsentClient().also { it.show(session, freshTree()) }
         val vm = TetherViewModel(Client(base, listOf("/w/apps/web")))
         vm.selectSession("s1")
@@ -504,12 +493,16 @@ class PhoneBarWorkspaceNameMainShellTest {
             .config[SemanticsProperties.ContentDescription].joinToString("")
     }
 
-    @Test fun aSessionInAPinnedFolderIsNamedByThatFolderNotTheRoot() {
-        assertEquals("web", barLine("/w/apps/web/src").substringAfter(", "))
+    @Test fun aSessionInsideAPinnedFolderIsNamedByItsOwnFolder() {
+        assertEquals("src", barLine("/w/apps/web/src").substringAfter(", "))
     }
 
     @Test fun aFolderOutsideTheListIsNamedByItself() {
         assertEquals("scratch", barLine("/tmp/scratch").substringAfter(", "))
+    }
+
+    @Test fun anIsolatedSessionKeepsThePinnedFoldersName() {
+        assertEquals("web / tether/a1b2", barLine("/w/apps/web/src", worktree = WorktreeInfo(path = "/state/wt/a1b2", branch = "tether/a1b2", status = "ready")).substringAfter(", "))
     }
 
     @Test fun aProposalSessionIsNamedByItsListHome() {
