@@ -93,7 +93,8 @@ abstract class SharedSetupSkillsShotBase : SettingsShotBase() {
         rule.waitForIdle()
         rule.onNodeWithTag(SetupRuleTags.tick(MAIN)).performScrollTo().performClick()
         rule.waitForIdle()
-        rule.onNodeWithText(SetupSkillText.mainStays("Claude Code (default)")).performScrollTo()
+        // The account name is translated too, so only the end of the line is looked for.
+        rule.onNodeWithText(SetupSkillText.mainStays("#").substringAfter("#"), substring = true).performScrollTo()
     }
 
     protected fun snap(id: String, language: String = I18n.ENGLISH) {
