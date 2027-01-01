@@ -30,9 +30,12 @@ class DocumentSearchTest {
     private fun replaceAllAndWait(doc: EditorDocument, query: String, replacement: String, vararg toggles: String) {
         val landed = java.util.concurrent.CountDownLatch(1)
         val armed = java.util.concurrent.atomic.AtomicBoolean(false)
-        val find = finder(doc, changed = { if (armed.get()) landed.countDown() })
+        var before = -1
+        // The search's own first selection may still be telling the screen on the worker thread: only a changed text counts.
+        val find = finder(doc, changed = { if (armed.get() && doc.textVersion != before) landed.countDown() })
         find.search(query, *toggles)
         find.enterReplacement(replacement)
+        before = doc.textVersion
         armed.set(true)
         find.replaceAll()
         assertTrue("replace all did not land", landed.await(90, java.util.concurrent.TimeUnit.SECONDS))
