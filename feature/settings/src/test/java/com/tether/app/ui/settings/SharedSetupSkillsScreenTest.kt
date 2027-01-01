@@ -143,7 +143,7 @@ class SharedSetupSkillsScreenTest : SettingsShotBase() {
 
     @Test fun anEmptyListSaysWhyAPrimaryWithAnUntickedSkillAddsNothing() {
         show(SkillPages(empty = true), RuntimeDeskEntities.SharedSetup)
-        rule.onNodeWithText("No shared skills yet. The primary account has a skill unticked", substring = true).performScrollTo()
+        rule.onNodeWithText("No shared skills yet. A skill added in the primary account's own folder", substring = true).performScrollTo()
     }
 
     @Test fun aSkillPageWithoutASharedFolderHasOnlyTheWarning() {
