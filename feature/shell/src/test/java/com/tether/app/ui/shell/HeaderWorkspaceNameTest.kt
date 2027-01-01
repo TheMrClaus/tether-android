@@ -502,7 +502,7 @@ class PhoneBarWorkspaceNameMainShellTest {
     }
 
     @Test fun anIsolatedSessionKeepsThePinnedFoldersName() {
-        assertEquals("web", barLine("/w/apps/web/src", worktree = WorktreeInfo(path = "/state/wt/a1b2", branch = "tether/a1b2", status = "ready")).substringAfter(", "))
+        assertEquals("web / tether/a1b2", barLine("/w/apps/web/src", worktree = WorktreeInfo(path = "/state/wt/a1b2", branch = "tether/a1b2", status = "ready")).substringAfter(", "))
     }
 
     @Test fun aProposalSessionIsNamedByItsListHome() {
