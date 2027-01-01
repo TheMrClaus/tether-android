@@ -57,6 +57,23 @@ class ClaudeSetupSkillsTest {
         assertEquals("taken", work.problems.single().kind)
         assertEquals(emptyList<String>(), work.has)
         assertEquals(listOf("alpha", "beta"), list.accounts.first().has)
+        assertEquals("claude-default", list.primary)
+        assertEquals(false, list.primaryKeeps)
+    }
+
+    // An older server sends none of the later fields.
+    @Test fun theLaterFieldsAreReadWhenSentAndEmptyWhenNot() = runBlocking {
+        fun serve(body: String) = server.enqueue(MockResponse().setResponseCode(200).setHeader("Content-Type", "application/json").setBody(body))
+        serve("""{"readable":true,"skills":[],"accounts":[{"id":"a","state":"converted"}]}""")
+        val old = ok(api.skills(origin))
+        assertEquals(null, old.primary)
+        assertEquals(false, old.primaryKeeps)
+        assertEquals(emptyList<String>(), old.accounts.single().dangling)
+        serve("""{"readable":true,"skills":[],"accounts":[{"id":"a","state":"converted","dangling":["alpha"]}],"primary":"a","primaryKeeps":true}""")
+        val new = ok(api.skills(origin))
+        assertEquals("a", new.primary)
+        assertEquals(true, new.primaryKeeps)
+        assertEquals(listOf("alpha"), new.accounts.single().dangling)
     }
 
     @Test fun aSaveAShareAndAChoiceAreSentAsTheExamplesSay() = runBlocking {

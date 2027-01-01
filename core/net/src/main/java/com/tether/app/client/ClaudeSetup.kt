@@ -149,7 +149,7 @@ data class SetupSkillProblem(val kind: String, val name: String? = null, val kep
 /** An entry of an account's own folder that is not Tether's link. [kind]: ours, folder, file or foreign-link. */
 @Serializable data class SetupSkillHand(val name: String, val kind: String)
 
-/** [state]: whole, converted, own, foreign, none or external. [skills]: what the ticks give it. [has]: the shared skills its folder really leads to now. */
+/** [state]: whole, converted, own, foreign, none or external. [skills]: what the ticks give it. [has]: the shared skills its folder really leads to now. [dangling]: those whose link there leads nowhere. */
 @Serializable
 data class SetupSkillAccount(
     val id: String,
@@ -158,10 +158,18 @@ data class SetupSkillAccount(
     val has: List<String> = emptyList(),
     val hand: List<SetupSkillHand> = emptyList(),
     val problems: List<SetupSkillProblem> = emptyList(),
+    val dangling: List<String> = emptyList(),
 )
 
+/** [primary]: the account-sync primary. [primaryKeeps]: it holds one link per skill. Older servers send neither. */
 @Serializable
-data class SetupSkills(val readable: Boolean, val skills: List<SetupSkill>, val accounts: List<SetupSkillAccount>)
+data class SetupSkills(
+    val readable: Boolean,
+    val skills: List<SetupSkill>,
+    val accounts: List<SetupSkillAccount>,
+    val primary: String? = null,
+    val primaryKeeps: Boolean = false,
+)
 
 sealed interface SetupAnswer<out T> {
     data class Ok<T>(val body: T) : SetupAnswer<T>

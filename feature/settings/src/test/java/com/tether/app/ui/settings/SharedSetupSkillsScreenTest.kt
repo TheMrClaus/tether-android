@@ -1,10 +1,13 @@
 package com.tether.app.ui.settings
 
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import com.tether.app.client.ClaudeSetupApi
 import com.tether.app.client.SetupAccount
@@ -33,8 +36,9 @@ import org.robolectric.annotation.Config
 private const val MINE = "claude-work"
 private val ACCOUNTS = listOf(SetupAccount(MINE, "Work"), SetupAccount("other", "Home"))
 
-private class SkillPages(private val old: Boolean = false) : ClaudeSetupApi by ClaudeSetupApi.Unavailable {
+private class SkillPages(private val old: Boolean = false, private val primary: String? = null, private val empty: Boolean = false) : ClaudeSetupApi by ClaudeSetupApi.Unavailable {
     val calls = mutableListOf<String>()
+    var readable = true
     private val list = SetupSkills(
         true,
         listOf(SetupSkill("alpha", SetupWho.everyone()), SetupSkill("beta", SetupWho.everyone(listOf(MINE)), 1)),
@@ -46,10 +50,19 @@ private class SkillPages(private val old: Boolean = false) : ClaudeSetupApi by C
             ),
             SetupSkillAccount("other", "whole", listOf("alpha", "beta"), has = listOf("alpha", "beta")),
         ),
+        primary = primary,
     )
     override suspend fun view(origin: String) =
         SetupAnswer.Ok(SetupView(1, 65536, ACCOUNTS, emptyList(), instructions = SetupInstructions(who = SetupWho.everyone())))
-    override suspend fun skills(origin: String): SetupAnswer<SetupSkills> = if (old) SetupAnswer.Failed(404) else SetupAnswer.Ok(list)
+    override suspend fun skills(origin: String): SetupAnswer<SetupSkills> = when {
+        old -> SetupAnswer.Failed(404)
+        empty -> SetupAnswer.Ok(list.copy(skills = emptyList(), primaryKeeps = true))
+        else -> SetupAnswer.Ok(list.copy(readable = readable))
+    }
+    override suspend fun saveSkill(origin: String, name: String, rev: Int, who: SetupWho): SetupAnswer<SetupSkills> {
+        calls += "save $name $rev"
+        return SetupAnswer.Ok(list)
+    }
     override suspend fun chooseSkill(origin: String, name: String, accountId: String, choice: String, rev: Int): SetupAnswer<SetupSkills> {
         calls += "choice $name $accountId $choice $rev"
         return SetupAnswer.Ok(list)
@@ -59,7 +72,7 @@ private class SkillPages(private val old: Boolean = false) : ClaudeSetupApi by C
 @RunWith(org.robolectric.RobolectricTestRunner::class)
 @Config(qualifiers = "w412dp-h915dp-420dpi")
 class SharedSetupSkillsScreenTest : SettingsShotBase() {
-    private fun show(api: SkillPages, entity: String) {
+    private fun show(api: SkillPages, entity: String): SharedSetupController {
         val setup = SharedSetupController(api, "https://tether.example", CoroutineScope(Dispatchers.Unconfined)).also { it.refresh() }
         val skin = TetherSkin.Studio
         store.seed(PreferenceKeys.THEME_MODE to skin.mode.id)
@@ -69,6 +82,12 @@ class SharedSetupSkillsScreenTest : SettingsShotBase() {
         rule.setContent {
             SettingsUnderTest(store.prefs, state, mode = skin.mode, layout = TetherLayoutClass.Phone, initialPreferences = stored, claudeAccounts = accounts, sharedSetup = SharedSetupBinding(setup))
         }
+        rule.waitForIdle()
+        return setup
+    }
+
+    private fun openBeta() {
+        rule.onNodeWithTag(SetupSkillTags.skill("beta")).performScrollTo().performClick()
         rule.waitForIdle()
     }
 
@@ -94,5 +113,49 @@ class SharedSetupSkillsScreenTest : SettingsShotBase() {
     @Test fun aServerWithoutSkillsHasNoSection() {
         show(SkillPages(old = true), RuntimeDeskEntities.SharedSetup)
         rule.onAllNodesWithText("Which Claude accounts get each skill in your shared folder.").assertCountEquals(0)
+    }
+
+    @Test fun ctrlSSavesASkillAsOnTheWeb() {
+        val api = SkillPages()
+        show(api, RuntimeDeskEntities.SharedSetup)
+        openBeta()
+        rule.onNodeWithTag(SetupRuleTags.tick(MINE)).performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag(SetupRuleTags.Page).performKeyInput {
+            keyDown(Key.CtrlLeft)
+            keyDown(Key.S)
+            keyUp(Key.S)
+            keyUp(Key.CtrlLeft)
+        }
+        rule.waitForIdle()
+        assertEquals(listOf("save beta 1"), api.calls)
+    }
+
+    @Test fun untickingThePrimarySaysWhereItsNewSkillsStay() {
+        val line = "Skills added in Home from now on stay there until you share them."
+        show(SkillPages(primary = "other"), RuntimeDeskEntities.SharedSetup)
+        openBeta()
+        rule.onAllNodesWithText(line).assertCountEquals(0)
+        rule.onNodeWithTag(SetupRuleTags.tick("other")).performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText(line).performScrollTo()
+    }
+
+    @Test fun anEmptyListSaysWhyAPrimaryWithAnUntickedSkillAddsNothing() {
+        show(SkillPages(empty = true), RuntimeDeskEntities.SharedSetup)
+        rule.onNodeWithText("No shared skills yet. The primary account has a skill unticked", substring = true).performScrollTo()
+    }
+
+    @Test fun aSkillPageWithoutASharedFolderHasOnlyTheWarning() {
+        val api = SkillPages()
+        val setup = show(api, RuntimeDeskEntities.SharedSetup)
+        openBeta()
+        rule.onAllNodesWithTag(SetupRuleTags.Save).assertCountEquals(1)
+        api.readable = false
+        setup.refresh()
+        rule.waitForIdle()
+        rule.onNodeWithText("Tether has no shared skills folder it can read.", substring = true).performScrollTo()
+        rule.onAllNodesWithTag(SetupRuleTags.Save).assertCountEquals(0)
+        rule.onAllNodesWithTag(SetupRuleTags.tick(MINE)).assertCountEquals(0)
     }
 }

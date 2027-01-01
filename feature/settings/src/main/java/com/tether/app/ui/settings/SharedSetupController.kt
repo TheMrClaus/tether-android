@@ -55,7 +55,7 @@ internal enum class SetupKind {
 }
 
 internal sealed interface SetupStatus {
-    data class Saved(val done: Int, val total: Int) : SetupStatus
+    data class Saved(val done: Int, val total: Int, val extra: Int = 0) : SetupStatus
     data class UsedShared(val accountId: String, val name: String) : SetupStatus
     /** [agent] on this and [Refused]: the sentence and the section that says it are the agents'. */
     data class OfferDone(val name: String, val agent: Boolean = false) : SetupStatus
@@ -64,8 +64,8 @@ internal sealed interface SetupStatus {
 
     /** What a skill's row or page answered: said in the skills section. */
     sealed interface Skill : SetupStatus
-    /** [missed]: it is shared now, but not every account gets it. */
-    data class SkillShared(val name: String, val missed: Boolean) : Skill
+    /** It is shared now; [word] says whether every account has it and the choice of all was saved. */
+    data class SkillShared(val name: String, val word: SetupShareWord) : Skill
     data object SkillGone : Skill
     data object SkillsUnread : Skill
     data class SkillRefused(val why: SetupRefusal, val code: String, val error: String) : Skill
@@ -455,7 +455,7 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
         notice = null
         val at = ++nav
         scope.launch {
-            var missed = false
+            var unsaved = false
             val answer = try {
                 suspend fun post(rev: Int) =
                     if (choice != null) api.chooseSkill(origin, name, accountId, choice, rev) else api.shareSkill(origin, name, accountId, rev)
@@ -476,31 +476,32 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
                         if (all is SetupAnswer.Ok) {
                             all
                         } else {
-                            missed = true
-                            second
+                            // It may only be the answer that was lost: what stands now is what is said.
+                            val now = api.skills(origin)
+                            val stands = (now as? SetupAnswer.Ok)?.body?.skills?.firstOrNull { it.name == name }
+                            unsaved = stands == null || !sameWho(stands.who, SetupWho.everyone())
+                            if (now is SetupAnswer.Ok) now else second
                         }
                     }
                 }
             } finally {
                 busy = false
             }
+            var landed = (answer as? SetupAnswer.Ok)?.body
             if (answer is SetupAnswer.Ok) {
                 wroteSkills(answer.body)
-                // Shared, and still not everywhere: an account with its own folder or none does not get it.
-                val skill = answer.body.skills.firstOrNull { it.name == name }
-                val list = shelf(SetupKind.Skill)
-                if (choice == null && skill != null && list != null) {
-                    val count = skillCount(name, skill.who, list.accounts, answer.body)
-                    missed = missed || count.done < count.total
-                }
             } else {
-                reload()
+                reload(SetupKind.Skill)
+                // No answer to a Share does not say that nothing was shared: the list that was just read does.
+                if (choice == null && (answer as SetupAnswer.Failed).status == 0) landed = skills?.takeIf { read -> read.skills.any { it.name == name } }
             }
+            // Shared, and still not everywhere: an account with its own folder or none does not get it.
+            val word = landed?.takeIf { choice == null }?.let { shareWord(name, it, unsaved) }
             if (at != nav) return@launch
-            if (answer is SetupAnswer.Failed) {
+            if (answer is SetupAnswer.Failed && landed == null) {
                 notice = SetupStatus.SkillRefused(refusal(answer), answer.code, answer.error)
             } else {
-                if (choice == null) notice = SetupStatus.SkillShared(name, missed)
+                if (word != null) notice = SetupStatus.SkillShared(name, word)
                 cameBack = skillRow(name)
             }
         }
@@ -518,7 +519,7 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
             val open = if (now.listOpen != sent.listOpen) now.listOpen else now.listOpen && !everyone(skill.who, accounts)
             next.copy(
                 saving = false, theirs = null, listOpen = open,
-                status = if (next.dirty) null else skillCount(name, skill.who, accounts, answer.body),
+                status = if (next.dirty) null else skillSaved(name, skill.who, answer.body).let { SetupStatus.Saved(it.done, it.total, it.extra) },
             )
         }
         return true
@@ -712,6 +713,8 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
     fun canSave(): Boolean {
         val draft = draft ?: return false
         val view = shelf(draft.kind) ?: return false
+        // Without the shared folder there is nothing to tick: a draft he kept waits until it can be read again.
+        if (draft.kind == SetupKind.Skill && skills?.readable == false) return false
         val paths = draft.paths
         if (draft.saving || draft.theirs != null || removedReason(draft, view, skillNames) != null || draft.text.toByteArray().size > view.maxTextBytes || paths?.isEmpty() == true) return false
         if (draft.kind == SetupKind.Own) return view.own.firstOrNull { it.accountId == draft.id }?.editable != false && draft.dirty

@@ -84,6 +84,7 @@
         "hand": [],
         "problems": []
       }
-    ]
+    ],
+    "primary": "claude-default"
   }
 }

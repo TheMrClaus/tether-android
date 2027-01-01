@@ -224,6 +224,7 @@ internal fun whoText(end: SetupWhoEnd): String = when (end) {
     is SetupWhoEnd.Choose -> SetupText.whoChoose(end.count)
     is SetupWhoEnd.Problem -> SetupText.whoProblem(end.count)
     is SetupWhoEnd.Own -> SetupText.whoOwn(end.count)
+    is SetupWhoEnd.Differs -> SetupText.whoDiffers(end.count)
 }
 
 internal fun readReason(reason: String): String = when (reason) {
@@ -277,11 +278,17 @@ internal fun refusalText(why: SetupRefusal, agent: Boolean = false): String = wh
         .filter { it.isNotEmpty() }.joinToString(" ")
 }
 
+/** The bar counts the ticked accounts; an unticked one that still has the skill is said after, in the row's words. */
+internal fun savedText(status: SetupStatus.Saved): String {
+    val counted = if (status.done < status.total) SetupText.savePart(status.done, status.total) else SetupText.saveDone(status.done)
+    return if (status.extra > 0) "$counted. ${SetupText.whoDiffers(status.extra)}." else counted
+}
+
 internal fun noticeText(status: SetupStatus, accounts: Map<String, SetupAccount>): String = when (status) {
     is SetupStatus.OfferDone -> SafeText.line(status.name).let { if (status.agent) SetupAgentText.offerDone(it) else SetupText.offerDone(it) }
     SetupStatus.Managed -> SetupText.accManaged
     is SetupStatus.Refused -> refusalText(status.why, status.agent)
-    is SetupStatus.Saved -> if (status.done < status.total) SetupText.savePart(status.done, status.total) else SetupText.saveDone(status.done)
+    is SetupStatus.Saved -> savedText(status)
     is SetupStatus.Skill -> skillNoticeText(status)
     is SetupStatus.UsedShared -> SetupText.ownUseDone(accounts[status.accountId]?.let(::setupAccountName) ?: status.accountId, SafeText.line(status.name))
 }

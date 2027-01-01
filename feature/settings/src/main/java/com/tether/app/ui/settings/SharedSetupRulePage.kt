@@ -344,7 +344,7 @@ internal fun SetupSaveBar(c: SharedSetupController, draft: SetupDraft) {
     val agent = draft.kind == SetupKind.Agent
     val status = removedReason(draft, view, c.skillNames)
         ?: draft.refused?.takeIf { it is SetupRefusal.Bar || it is SetupRefusal.Failed }?.let { if (draft.kind == SetupKind.Skill) skillSaveRefusal(it) else refusalText(it, agent) }
-        ?: (draft.status as? SetupStatus.Saved)?.let { if (it.done < it.total) SetupText.savePart(it.done, it.total) else SetupText.saveDone(it.done) }
+        ?: (draft.status as? SetupStatus.Saved)?.let(::savedText)
         ?: (draft.status as? SetupStatus.UsedShared)?.let { used ->
             val account = view.accounts.firstOrNull { it.id == used.accountId }?.shownName() ?: used.accountId
             val name = SafeText.line(used.name)

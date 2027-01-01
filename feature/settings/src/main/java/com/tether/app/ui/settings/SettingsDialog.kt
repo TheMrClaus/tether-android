@@ -646,7 +646,8 @@ fun SettingsFrame(
                     { RestartBanner(detailNarrow) }
                 } else null,
                 footer = if (setup != null && setupDraft != null &&
-                    !(setupDraft.kind == SetupKind.Own && setup.view?.own?.firstOrNull { it.accountId == setupDraft.id }?.editable == false)
+                    !(setupDraft.kind == SetupKind.Own && setup.view?.own?.firstOrNull { it.accountId == setupDraft.id }?.editable == false) &&
+                    !(setupDraft.kind == SetupKind.Skill && setup.skills?.readable == false)
                 ) {
                     { SetupSaveBar(setup, setupDraft) }
                 } else if (route.destination == RuntimeDeskDestinations.Preferences && (route.level == RuntimeDeskLevel.Detail || windowWidthDp() >= 768) && dirty) {
