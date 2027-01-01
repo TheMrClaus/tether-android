@@ -269,6 +269,8 @@ object SidebarModel {
         collator: JsCollator? = null,
         /** W126: every session, so a hit of a listed chat lands in its list home's block. */
         sessions: List<AgentSession> = emptyList(),
+        /** GH #350: chats listed under "Archived", so a text hit of one is not also a history row. */
+        archivedHistoryIds: Set<String> = emptySet(),
     ): List<SidebarEntry> {
         val byHarness = if (harness != null) rows.filter { (it.live?.provider ?: it.history?.provider) == harness } else rows
         val q = query.trim().lowercase(Locale.ROOT)
@@ -291,7 +293,7 @@ object SidebarModel {
         }
         val extra = ArrayList<SidebarEntry>()
         for (hit in contentHits) {
-            if (hit.historyId in seen) continue
+            if (hit.historyId in seen || hit.historyId in archivedHistoryIds) continue
             // Still gated by the harness filter: another harness's hit must not leak back in.
             if (harness != null && hit.provider != harness) continue
             val history = hit.toHistory()

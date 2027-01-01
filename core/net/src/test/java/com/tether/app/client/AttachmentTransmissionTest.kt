@@ -171,10 +171,11 @@ class AttachmentTransmissionTest {
 
     /**
      * ta-coik.25: nothing the client held about the session refuses the send (the web asks the server,
-     * which answers a refusal with an `error`): read-only, handed off, archived or never listed.
+     * which answers a refusal with an `error`): read-only, handed off or never listed. tth-w641: an archived
+     * chat gets nothing on the wire; the message is kept as "Not delivered".
      */
     @Test
-    fun aReadOnlyHandedOffArchivedOrUnlistedSessionIsSentAsOnTheWeb() {
+    fun aReadOnlyHandedOffOrUnlistedSessionIsSentAsOnTheWebAndAnArchivedOnesMessageIsKept() {
         val (client, ws) = connected()
         val origin = client.consentOrigin.value
         fun row(extra: String, updated: Int) =
@@ -184,15 +185,25 @@ class AttachmentTransmissionTest {
         ws.send(row(""","runtimeArchived":false,"readOnly":true""", 2))
         h.await(client.sessions) { list -> list.any { it.id == "s1" && it.readOnly } }
         assertEquals(AttachmentSendResult.Sent, client.sendAttachments("s1", "read-only", listOf(picture), null, origin))
-        assertEquals("read-only", frames("send").single().str("text"))
+        val readOnly = frames("send").single()
+        assertEquals("read-only", readOnly.str("text"))
         ws.send(row(""","runtimeArchived":false,"handedOffTo":"s2"""", 3))
         h.await(client.sessions) { list -> list.any { it.id == "s1" && it.handedOffTo == "s2" } }
         assertEquals(AttachmentSendResult.Sent, client.sendAttachments("s1", "handed off", listOf(picture), null, origin))
-        assertEquals("handed off", frames("send").single().str("text"))
+        val handedOff = frames("send").single()
+        assertEquals("handed off", handedOff.str("text"))
         ws.send(row(""","runtimeArchived":true""", 4))
         h.await(client.sessions) { list -> list.any { it.id == "s1" && it.runtimeArchived } }
         assertEquals(AttachmentSendResult.Sent, client.sendAttachments("s1", "archived", listOf(picture), null, origin))
-        assertEquals("archived", frames("send").single().str("text"))
+        assertTrue(frames("send").isEmpty())
+        // The two sent before the archive were never acknowledged: they show as "Not delivered" too, under the
+        // keys they went out with, so a Send again cannot run them twice and a late ack takes the row back.
+        val rows = client.failedSends.value
+        assertEquals(listOf("read-only", "handed off", "archived"), rows.map { it.text })
+        assertEquals(listOf(readOnly.str("idempotencyKey"), handedOff.str("idempotencyKey")), rows.take(2).map { it.key })
+        val row = rows.single { it.text == "archived" }
+        assertEquals(1, row.attachmentCount)
+        assertTrue(row.canSendAgain)
     }
 
     @Test

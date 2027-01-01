@@ -64,6 +64,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -106,6 +108,7 @@ import com.tether.app.ui.text.codeLabel
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import com.tether.app.client.ArchivedSource
 import com.tether.app.protocol.helpers.Format
 import com.tether.app.protocol.model.HistorySession
 import com.tether.app.ui.components.CssBorder
@@ -142,6 +145,8 @@ data class SidebarActions(
     val onToggleShowEnded: () -> Unit = {},
     val onSortModeChange: (SidebarSort) -> Unit = {},
     val onSelectSession: (String) -> Unit = {},
+    /** GH #350: a row of the archived list, about to be opened. */
+    val onAdoptArchived: (com.tether.app.protocol.model.AgentSession) -> Unit = {},
     val onReopenHistory: (HistorySession) -> Unit = {},
     /** (session id, the server origin the control was armed for: T13.2 r3). */
     val onEndSession: (String, String?) -> Unit = { _, _ -> },
@@ -315,11 +320,13 @@ fun SessionSidebar(
     modifier: Modifier = Modifier,
     layout: TetherLayoutClass = currentLayoutClass(),
     seed: SidebarUiSeed = SidebarUiSeed(),
+    /** GH #350: the archived chats' list and Reopen; used only when [SidebarState.archivedListed]. */
+    archived: ArchivedSource = ArchivedSource.Unavailable,
 ) {
     RecompositionProbe("SessionSidebar")
     val base = LocalTetherTokens.current
     ProvideTokenScope(StudioSidebarScope) {
-        SidebarContent(state, actions, modifier, layout, seed)
+        SidebarContent(state, actions, modifier, layout, seed, archived)
     }
 }
 
@@ -330,7 +337,9 @@ private fun SidebarContent(
     modifier: Modifier,
     layout: TetherLayoutClass,
     seed: SidebarUiSeed,
+    archivedSource: ArchivedSource,
 ) {
+    var archivedSheet by rememberSaveable { mutableStateOf(false) }
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
     val phone = layout == TetherLayoutClass.Phone
@@ -551,7 +560,18 @@ private fun SidebarContent(
             item(key = "add-workspace") { AddWorkspaceRow(actions.onBrowseWorkspace, compact) }
         }
 
-        if (!view.attentionOn && view.archived.isNotEmpty()) {
+        val reopenScope = rememberCoroutineScope()
+        if (!view.attentionOn && state.archivedListed) {
+            ArchivedEntry(
+                state = state,
+                matched = view.archived.mapNotNull { it.live?.id }.toSet(),
+                source = archivedSource,
+                scope = reopenScope,
+                onOpenSheet = { archivedSheet = true },
+                onOpen = actions.onSelectSession,
+                compact = compact,
+            )
+        } else if (!view.attentionOn && view.archived.isNotEmpty()) {
             ArchivedGroup(
                 rows = view.archived,
                 open = archivedOpen,
@@ -567,6 +587,17 @@ private fun SidebarContent(
             )
         }
         SidebarFooter(phone = phone, connected = state.connected, onOpenSettings = actions.onOpenSettings, onCollapse = actions.onCollapse)
+    }
+
+    if (archivedSheet && state.archivedListed) {
+        ArchivedSheet(
+            source = archivedSource,
+            workspaceRoot = state.workspaceRoot,
+            now = state.now,
+            onOpen = actions.onSelectSession,
+            onDismiss = { archivedSheet = false },
+            onAdopt = actions.onAdoptArchived,
+        )
     }
 
     if (archiveOpen) {

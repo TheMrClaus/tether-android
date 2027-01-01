@@ -355,6 +355,8 @@ class ProvidersConnectTest {
         picture("list-$language-$size")
         press("connect-link-github-copilot")
         picture("sign-in-$language-$size")
+        // The account's keys are hidden while its sign-in is open.
+        press(ProviderCliTags.CancelLogin)
         press("connect-open:work")
         press("connect-key-deepseek")
         picture("key-$language-$size")

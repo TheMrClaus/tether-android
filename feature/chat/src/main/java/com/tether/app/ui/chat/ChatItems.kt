@@ -201,6 +201,12 @@ internal sealed interface ChatItem {
         override val startsGroup: Boolean get() = true
     }
 
+    /** W149: the chat's program account is signed out (or was just signed back in): the foot of the turns says so. */
+    data class SignedOut(val scope: String, val row: SignedOutRow) : ChatItem {
+        override val key: String get() = "$scope/signed-out"
+        override val startsGroup: Boolean get() = true
+    }
+
     /** v175 (#293): the agent's new-session proposal, as its card; it replaces the `propose_session` tool row of its turn. */
     data class Proposal(val turnId: String, val proposal: ProposalView, override val startsGroup: Boolean) : ChatItem {
         override val key: String get() = "$turnId/proposal/${proposal.proposalId}"
@@ -334,6 +340,7 @@ internal fun buildChatItems(
     restartLive: Boolean? = null,
     /** w105: the mark captured when the session was opened (null = no divider). */
     newSince: NewSinceDivider.Mark? = null,
+    signedOut: SignedOutRow? = null,
 ): List<ChatItem> {
     val items = ArrayList<ChatItem>(projection.turnOrder.size * 3)
     // T6.6 r2: the session the notice / limit rows belong to (their lazy keys carry it).
@@ -546,6 +553,7 @@ internal fun buildChatItems(
     rateLimitPrompt(state)?.let { items.add(ChatItem.RateLimit(scope, it)) }
     val answeredIds = answeredRequestIds(state)
     pendingQuestions(state, consentSessionId).forEach { items.add(ChatItem.Question(it, answered = it.requestId in answeredIds)) }
+    signedOut?.let { items.add(ChatItem.SignedOut(scope, it)) }
     return items
 }
 

@@ -31,7 +31,8 @@ object FilesFixtures {
 
     /** 2026-01-01T00:00:00Z, the seeder's FIXED_EPOCH_S. */
     const val EPOCH_MS = 1_767_225_600_000.0
-    val env = FileFormatEnv(Locale.US, ZoneOffset.UTC)
+    /** "Now" is pinned to the fixtures' year: the list drops the year only for the current one, so pictures must not follow the real date. */
+    val env = FileFormatEnv(Locale.US, ZoneOffset.UTC, now = java.time.Instant.ofEpochMilli(EPOCH_MS.toLong()))
 
     fun crumbs(path: String): List<WorkspaceBreadcrumb> {
         val parts = path.trim('/').split('/').filter { it.isNotEmpty() }

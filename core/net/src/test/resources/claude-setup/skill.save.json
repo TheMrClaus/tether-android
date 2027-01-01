@@ -1,0 +1,90 @@
+{
+  "request": "PUT /api/claude-setup/skills/:name",
+  "send": {
+    "rev": 0,
+    "who": {
+      "all": true,
+      "except": [
+        "claude-work"
+      ]
+    }
+  },
+  "status": 200,
+  "body": {
+    "readable": true,
+    "skills": [
+      {
+        "name": "alpha",
+        "who": {
+          "all": true,
+          "except": []
+        },
+        "rev": 0
+      },
+      {
+        "name": "beta",
+        "who": {
+          "all": true,
+          "except": [
+            "claude-work"
+          ]
+        },
+        "rev": 1
+      }
+    ],
+    "accounts": [
+      {
+        "id": "claude-default",
+        "state": "whole",
+        "skills": [
+          "alpha",
+          "beta"
+        ],
+        "has": [
+          "alpha",
+          "beta"
+        ],
+        "hand": [],
+        "problems": []
+      },
+      {
+        "id": "claude-work",
+        "state": "converted",
+        "skills": [
+          "alpha"
+        ],
+        "has": [
+          "alpha"
+        ],
+        "hand": [],
+        "problems": []
+      },
+      {
+        "id": "claude-old",
+        "state": "whole",
+        "skills": [
+          "alpha",
+          "beta"
+        ],
+        "has": [
+          "alpha",
+          "beta"
+        ],
+        "hand": [],
+        "problems": []
+      },
+      {
+        "id": "claude-ext",
+        "state": "external",
+        "skills": [
+          "alpha",
+          "beta"
+        ],
+        "has": [],
+        "hand": [],
+        "problems": []
+      }
+    ],
+    "primary": "claude-default"
+  }
+}

@@ -148,6 +148,9 @@ internal data class OverviewChoiceFor(val origin: String?, val choice: com.tethe
 /** ta-coik.20: the Rename dialog's target (the session id and the name it had); saved so a rotation keeps the dialog and its typed name. */
 private data class RenameTarget(val id: String, val name: String)
 
+/** GH #350: text typed for waiting messages, kept across chats and rotations while the process lives. */
+private val processQueueDrafts = com.tether.app.ui.chat.QueueDrafts()
+
 private val RenameTargetSaver = androidx.compose.runtime.saveable.listSaver<RenameTarget?, String>(
     save = { t -> if (t == null) emptyList() else listOf(t.id, t.name) },
     restore = { v -> if (v.size == 2) RenameTarget(v[0], v[1]) else null },
@@ -235,6 +238,9 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
     // card of the new server reads it.
     val configuredServer by vm.client.serverUrl.collectAsStateWithLifecycle()
     cardStates.bindTo(configuredServer)
+    // GH #350: typed queue text and the archive history belong to the configured server; every Reopen is entered there.
+    com.tether.app.ui.chat.FollowDraftServer(processQueueDrafts, com.tether.app.client.serverOrigin(configuredServer))
+    val archivedSource = remember(vm.client) { processQueueDrafts.recording(vm.client.archived) }
     // ta-jyj0: and ONE transcript scroll position, above the same switch: a rotation that swaps PhoneShell
     // for ExpandedShell keeps the reader's place (and saved across the activity's recreation: MainActivity handles no configuration change itself).
     val transcriptScroll = rememberSaveable(saver = TranscriptScrollStore.Saver) { TranscriptScrollStore() }
@@ -364,10 +370,12 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
     LaunchedEffect(prefs) { prefs.showEnded(vm.client.serverUrl).distinctUntilChanged().collect { showEnded = it } }
     LaunchedEffect(showEnded) { vm.setShowEnded(showEnded) }
     val visibleSessions = if (showEnded == false) sessions.filter { it.status != "exited" } else sessions
+    // GH #350: an archived chat can be read whatever "Show ended sessions" says.
+    val selectable = if (showEnded == false) sessions.filter { it.status != "exited" || it.runtimeArchived } else sessions
     // ta-coik.42 (dashboard.tsx 90fbb9f :710-717): the pending target while it is listed, else the pick;
     // resolved here from the same list the shell shows, so the switch lands in the same frame.
-    val selectedId = selectionShown(pendingSessionId, activeId) { id -> visibleSessions.any { it.id == id } }
-    val selectedSession = if (showEnded == null) null else visibleSessions.firstOrNull { it.id == selectedId }
+    val selectedId = selectionShown(pendingSessionId, activeId) { id -> selectable.any { it.id == id } }
+    val selectedSession = if (showEnded == null) null else selectable.firstOrNull { it.id == selectedId }
     val session = selectedSession?.takeIf { sessionsView }
     // w105: the "new since you left" mark of the session on screen (NewSinceEffect.kt), read by the transcript.
     val newSince = remember { com.tether.app.ui.chat.NewSinceHolder() }
@@ -446,6 +454,11 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
         // A fresh Settings reads the accounts as it mounts; an open one is asked here.
         if (settingsOpen) accounts.refresh()
         settingsRoute = accountsLimitsRoute()
+        settingsRouteRequest += 1
+        settingsOpen = true
+    }
+    val signedOutNotices = rememberSignedOutNotices(vm.client) { route ->
+        settingsRoute = route
         settingsRouteRequest += 1
         settingsOpen = true
     }
@@ -789,6 +802,7 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                 drawer = {
                     SessionDrawer(
                         vm = vm,
+                        archived = archivedSource,
                         prefs = prefs,
                         sessions = sessions,
                         selectedId = selectedId,
@@ -828,7 +842,11 @@ private fun MainShellBody(vm: TetherViewModel, prefs: UiPrefs) {
                         com.tether.app.ui.chat.LocalNewSince provides newSince,
                         LocalTranscriptScrollStore provides transcriptScroll,
                         LocalWorkspaceFileOpener provides fileLinks,
+                        com.tether.app.ui.chat.LocalSignedOutNotices provides signedOutNotices,
                         com.tether.app.ui.chat.LocalToolMediaSaver provides mediaSaver,
+                        com.tether.app.ui.chat.LocalArchivedSource provides archivedSource,
+                        com.tether.app.ui.chat.LocalChatArchived provides (session?.runtimeArchived == true),
+                        com.tether.app.ui.chat.LocalQueueDrafts provides processQueueDrafts,
                         com.tether.app.ui.chat.LocalProposalActions provides com.tether.app.ui.chat.rememberProposalActions(vm, session?.id, proposalOptions),
                     ) {
                         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {

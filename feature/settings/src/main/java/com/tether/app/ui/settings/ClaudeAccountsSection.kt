@@ -166,6 +166,9 @@ internal fun ClaudeAccountsHost(binding: ClaudeAccountsBinding, narrow: Boolean)
     ClaudeAccountsHostContent(binding, narrow) { it.All() }
 }
 
+/** The server has shared skills: the Account sync page says where the per-skill choices are. */
+internal val LocalSkillsInSharedSetup = androidx.compose.runtime.compositionLocalOf { false }
+
 internal class ClaudeAccountsHostScope(
     private val controller: ClaudeAccountsController,
     private val view: ClaudeAccountsPresentation.View,
@@ -441,7 +444,10 @@ private fun ClaudeAccountsSyncSection(c: ClaudeAccountsController, view: ClaudeA
                     modifier = Modifier.testTag(ClaudeAccountsTags.SyncTooFew).fillMaxWidth().heightIn(min = 78.dp).padding(top = 17.dp, bottom = 20.dp),
                 )
             }
-            view.syncState is ClaudeAccountsPresentation.SyncState.Ready -> SyncRows(view.syncState.view, c, narrow)
+            view.syncState is ClaudeAccountsPresentation.SyncState.Ready -> {
+                SyncRows(view.syncState.view, c, narrow)
+                if (LocalSkillsInSharedSetup.current) SetupLine(SetupSkillText.perAccount)
+            }
         }
     }
 }

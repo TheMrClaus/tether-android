@@ -63,6 +63,17 @@ class ProtocolV150WireTest {
     ) as ServerMessage.Snapshot
 
     @Test
+    fun aRowHeldByAReopenIsListedWhateverItsOrigin() {
+        val frame = snapshotWithQueue(
+            """[{"queueId":"s","text":"auto","origin":"system","noticeKind":"spawn","held":true,"heldReason":"reopened"},
+                {"queueId":"o","text":"auto","origin":"system","noticeKind":"spawn","held":true}]""",
+        )
+        assertEquals(listOf("s"), com.tether.app.protocol.model.operatorQueuedMessages(frame.projection!!.queuedMessages).map { it.queueId })
+        val views = com.tether.app.protocol.model.SessionView(frame.state!!).queuedMessages
+        assertEquals(listOf("s"), views.filter { it.isListedInComposer }.map { it.queueId })
+    }
+
+    @Test
     fun theHandoverRequestRowStaysInTheComposerListInOrderAndTheHandoverRowIsHidden() {
         val frame = snapshotWithQueue(
             """[{"queueId":"a","text":"one","origin":"user"},

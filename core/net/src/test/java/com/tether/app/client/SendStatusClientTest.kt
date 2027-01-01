@@ -17,7 +17,7 @@ import org.junit.Test
  * syncPendingState): `sending` while on the wire, `waiting` while the link is down, the record is
  * not (re)transmitted yet, or nothing came back for UNACKED_CLOSE_MS. `failedSends` is
  * use-tether.ts :450-497: a send given up on, until dismissed, retracted by a later proof of
- * acceptance, or dropped with its archived session.
+ * acceptance. An archived session keeps them and turns its pending sends into them.
  */
 class SendStatusClientTest {
 
@@ -219,11 +219,152 @@ class SendStatusClientTest {
     }
 
     @Test
-    fun anArchivedSessionDropsItsFailedBubbles() {
-        val (client, _) = givenUp("archived")
+    fun anAdoptedArchivedChatThatIsOpenStaysThroughTheNextFullList() {
+        val (client, ws) = connected()
+        val adopted = client.sessions.value.single().copy(id = "old", runtimeArchived = true)
+        client.adoptArchived(adopted)
+        client.attach("old")
+        h.expectFrame("attach")
+        dropLink(client, ws)
+        h.enqueueConnect()
+        client.reconnectIfIdle()
+        val next = h.nextSocket()
+        h.handshake(next, ready())
+        h.serverBarrier(next)
+        assertTrue(client.sessions.value.map { it.id }.containsAll(listOf("s1", "old")))
+    }
+
+    @Test
+    fun anArchivedSessionKeepsItsFailedBubblesAndRefusesSendAgain() {
+        val (client, key) = givenUp("archived")
         val ws = reconnect(client)
         ws.send("""{"type":"session","session":${sessionJson(archived = true)}}""")
-        h.await(client.failedSends) { it.isEmpty() }
+        h.serverBarrier(ws)
+        client.sendAgain(key)
+        assertEquals(listOf(key), client.failedSends.value.map { it.key })
+        assertTrue(client.pendingSends.value.isEmpty())
+    }
+
+    @Test
+    fun archivingTurnsAPendingSendIntoANotDeliveredMessage() {
+        val (client, ws) = connected()
+        client.send("s1", "still on the way")
+        val key = sentKey()
+        ws.send("""{"type":"session","session":${sessionJson(archived = true)}}""")
+        val row = h.await(client.failedSends) { it.isNotEmpty() }.single()
+        assertEquals(key, row.key)
+        assertEquals("still on the way", row.text)
+        h.await(client.pendingSends) { it.isEmpty() }
+    }
+
+    @Test
+    fun anArchiveLearnedThroughReadyParksThePendingSend() {
+        val (client, ws) = connected()
+        client.send("s1", "cut off")
+        val key = sentKey()
+        dropLink(client, ws)
+        h.enqueueConnect()
+        client.reconnectIfIdle()
+        val next = h.nextSocket()
+        h.handshake(next, ready(archived = true))
+        h.expectFrame("attach")
+        next.send(snapshotFrame("s1", 5, idleState()))
+        h.serverBarrier(next)
+        assertTrue(noSends())
+        assertEquals(listOf(key), client.failedSends.value.map { it.key })
+        assertTrue(client.pendingSends.value.isEmpty())
+    }
+
+    @Test
+    fun anArchiveBetweenTheDrainAndTheSendKeepsTheFrameOffTheWire() {
+        val (client, ws) = connected()
+        client.raceHook = { point, _ ->
+            if (point == RacePoint.DrainComputed) {
+                client.raceHook = null
+                ws.send("""{"type":"session","session":${sessionJson(archived = true)}}""")
+                h.await(client.failedSends) { it.isNotEmpty() }
+            }
+        }
+        client.send("s1", "too late")
+        assertTrue(noSends())
+        assertEquals(listOf("too late"), client.failedSends.value.map { it.text })
+    }
+
+    @Test
+    fun staleSendsOfAnArchivedChatAreParkedAtRestoreNotCappedAway() {
+        val client = h.newClient()
+        var store = PendingInput.emptyStore()
+        for (i in 0 until 31) store = PendingInput.addRecord(store, "k$i", PendingInput.KIND_SEND, "s1", "t$i", h.now.get()).store
+        val origin = serverOrigin(h.server.url("/").toString())!!
+        kotlinx.coroutines.runBlocking { h.settings.writePendingInput(origin, PendingInput.toPersistable(store)) }
+        h.now.addAndGet(Web.MAX_AGE_MS.toLong())
+        client.adoptArchived(
+            com.tether.app.protocol.model.AgentSession(
+                id = "s1", provider = "claude", name = "n", cwd = "/w", status = "exited",
+                startedAt = 1, updatedAt = 1, runtimeArchived = true,
+            ),
+        )
+        h.enqueueConnect()
+        client.start()
+        val rows = h.await(client.failedSends) { it.size >= 31 }
+        assertEquals((0 until 31).map { "k$it" }.toSet(), rows.map { it.key }.toSet())
+        assertTrue(client.pendingSends.value.isEmpty())
+    }
+
+    @Test
+    fun sendAgainOfAParkedReplyKeepsWhatItAnswers() {
+        val (client, ws) = connected()
+        val reply = com.tether.app.protocol.MessageContext("reply", "Here are three drafts:", sourceSessionId = "s1", sourceTurnId = "t0", sourceBlockId = "msg-1")
+        client.sendWithContext("s1", "the second", reply)
+        val first = h.expectFrame("send")
+        val key = (first["idempotencyKey"] as JsonPrimitive).content
+        ws.send("""{"type":"session","session":${sessionJson(archived = true)}}""")
+        h.await(client.failedSends) { it.isNotEmpty() }
+        ws.send("""{"type":"session","session":${sessionJson(archived = false)}}""")
+        h.serverBarrier(ws)
+        client.sendAgain(key)
+        assertEquals(first["context"], h.expectFrame("send")["context"])
+    }
+
+    @Test
+    fun aRowParkedByAnArchiveOutlivesTheThirtyRowCapAndTheSlotKeepsItApart() {
+        var store = PendingInput.emptyStore()
+        for (i in 0 until 41) store = PendingInput.addRecord(store, "k$i", PendingInput.KIND_SEND, "s1", "t$i", 1L).store
+        val records = store.records
+        var failed = PendingInput.recordFailed(emptyList(), records.take(1), FailedSendReason.Expired, keep = setOf("k0"))
+        failed = PendingInput.recordFailed(failed, records.drop(1), FailedSendReason.Expired, keep = setOf("k0"))
+        assertEquals(listOf("k0") + (11 until 41).map { "k$it" }, failed.map { it.key })
+
+        val empty = PendingInput.toPersistable(PendingInput.emptyStore())
+        val payload = PendingInput.withParked(empty, records.take(2).map { PendingInput.ParkedRecord(it) }, null)
+        assertTrue("never restored as something to send", PendingInput.fromPersisted(payload).records.isEmpty())
+        assertTrue(PendingInput.hasParked(payload))
+        assertEquals(setOf("k0", "k1"), PendingInput.persistedKeys(payload))
+        assertEquals(listOf("t0", "t1"), PendingInput.parkedFromPersisted(payload, null).map { it.record.text })
+    }
+
+    @Test
+    fun aParkedSendStaysInTheOutboxSlotUntilDismissed() {
+        val (client, ws) = connected()
+        client.send("s1", "keep me")
+        val key = sentKey()
+        ws.send("""{"type":"session","session":${sessionJson(archived = true)}}""")
+        h.await(client.failedSends) { it.isNotEmpty() }
+        awaitSlot { slot -> PendingInput.parkedFromPersisted(slot, null).any { it.record.key == key } }
+        client.dismissFailedSend(key)
+        awaitSlot { slot -> !PendingInput.hasParked(slot) }
+    }
+
+    private fun awaitSlot(check: (String) -> Boolean) {
+        val deadline = System.currentTimeMillis() + 5_000
+        while (System.currentTimeMillis() < deadline) {
+            val slots = kotlinx.coroutines.runBlocking {
+                h.settings.pendingInputOrigins().mapNotNull { h.settings.readPendingInput(it) }
+            }
+            if (slots.any(check)) return
+            Thread.sleep(10)
+        }
+        throw AssertionError("the outbox slot never matched")
     }
 
     @Test

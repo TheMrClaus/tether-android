@@ -363,6 +363,8 @@ fun Composer(
     val picked = attachments.staged
     val hasPicksDrawn = browserPicks?.items?.isNotEmpty() == true
 
+    val drafts = queueDrafts()
+    if (session != null) PruneQueueDrafts(drafts, session.id, projection)
     val activeTurn = projection?.activeTurnId?.let { projection.turnsById[it] }
     val busy = activeTurn != null
     val hasApproval = activeTurn?.pendingApprovals?.isNotEmpty() == true
@@ -1208,7 +1210,11 @@ fun Composer(
                 if (session != null && handedOff) {
                     // tth-2zt (spec §4.1b J): rows that stayed on the source stay visible, held + read-only, Remove only, above the notice.
                     val staying = operatorQueuedMessages(projection?.queuedMessages.orEmpty())
-                    if (staying.isNotEmpty()) {
+                    KeptDrafts(session.id, staying, drafts)
+                    // GH #350: archived too, they are only readable; the server refuses a Remove.
+                    if (session.runtimeArchived) {
+                        ArchivedQueue(staying, cannotReopen = true)
+                    } else if (staying.isNotEmpty()) {
                         QueuedMessages(
                             queued = staying,
                             onSave = { _, _ -> },
@@ -1226,6 +1232,9 @@ fun Composer(
                         BackgroundWorkChip(backgroundWork, telemetryOpen, null, onOpenBackgroundBand)
                         HandoffNotice(HandoffVariant.To, handoffTarget, onOpenSession, linkFocus = handoffLinkFocus, change = handoverChange)
                     }
+                } else if (session?.runtimeArchived == true) {
+                    // GH #350: read only; the bar takes the composer's place, waiting messages stay readable.
+                    ArchivedComposer(session, operatorQueuedMessages(projection?.queuedMessages.orEmpty()), onOpenSession, drafts = drafts)
                 } else if (session?.readOnly == true) {
                     ReplayOnlyFlag(session.provider)
                 } else {
@@ -1252,6 +1261,7 @@ fun Composer(
                 // v133 (T15.6): only the operator's own drafts, as chat-view.tsx:1914
                 // operatorQueuedMessages — a Tether notice ("system") is not his to edit or remove.
                 val queued = operatorQueuedMessages(projection?.queuedMessages.orEmpty())
+                if (session != null) KeptDrafts(session.id, queued, drafts)
                 if (queued.isNotEmpty()) {
                     QueuedMessages(
                         queued = queued,
@@ -1280,6 +1290,8 @@ fun Composer(
                         handoverStage = handoverStage.takeIf { handoverHolding },
                         handoverPending = handoverPending,
                         handoverV151 = handoverV151,
+                        drafts = drafts,
+                        linkDown = liveness.stale != null || supervisorDown,
                     )
                 }
 

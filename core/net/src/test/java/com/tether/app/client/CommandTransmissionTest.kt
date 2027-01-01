@@ -163,7 +163,7 @@ class CommandTransmissionTest {
     }
 
     @Test
-    fun anArchivedSessionsFirstMessageAndBackgroundCommandGoOutAsTheWebs() {
+    fun anArchivedSessionsBackgroundCommandGoesOutButItsFirstMessageIsKeptNotDelivered() {
         val (client, ws) = connected(state = commandState())
         ws.send("""{"type":"session","session":{"id":"s1","provider":"claude","name":"n","cwd":"/w","status":"active","startedAt":1,"updatedAt":3,"endedAt":null,"exitCode":null,"pinned":false,"runtimeArchived":true,"mode":"headless"}}""")
         h.await(client.sessions) { list -> list.any { it.id == "s1" && it.runtimeArchived } }
@@ -171,7 +171,25 @@ class CommandTransmissionTest {
         assertEquals(BackgroundCommandResult.Sent, client.backgroundCommand("s1", origin, "t1"))
         assertEquals("s1", frames("background-command").single().str("sessionId"))
         assertTrue(client.sendFirst("s1", "first words", origin!!, client.linkEpoch.value))
-        assertEquals("first words", frames("send").single().str("text"))
+        // tth-w641: nothing goes into an archived chat; the words stay, as "Not delivered".
+        assertTrue(frames("send").isEmpty())
+        val row = client.failedSends.value.single()
+        assertEquals("s1", row.sessionId)
+        assertEquals("first words", row.text)
+        assertTrue(row.canSendAgain)
+        ws.send("""{"type":"session","session":{"id":"s1","provider":"claude","name":"n","cwd":"/w","status":"active","startedAt":1,"updatedAt":4,"endedAt":null,"exitCode":null,"pinned":false,"runtimeArchived":false,"mode":"headless"}}""")
+        h.await(client.sessions) { list -> list.any { it.id == "s1" && !it.runtimeArchived } }
+        assertTrue("a reopen sends nothing by itself", frames("send").isEmpty())
+        client.sendAgain(row.key)
+        // The foreground command's turn is still running, so it goes as a queued message under the row's key
+        // (the server dedupes a queueId against accepted keys), never as a `send` into the turn.
+        val frames = h.framesUntilBarrier()
+        val queued = frames.single { it.type() == "queue-add" }
+        assertEquals("s1", queued.str("sessionId"))
+        assertEquals("first words", queued.str("text"))
+        assertEquals(row.key, queued.str("queueId"))
+        assertTrue(frames.none { it.type() == "send" })
+        assertTrue(client.failedSends.value.isEmpty())
     }
 
     @Test
@@ -381,7 +399,7 @@ class CommandTransmissionTest {
     }
 
     @Test
-    fun aReadOnlyHandedOffOrUnlistedSessionIsNeverDelegatedFromButAnArchivedOneIsAsOnTheWeb() {
+    fun aReadOnlyHandedOffOrUnlistedSessionIsNeverDelegatedFromAndAnArchivedOnesMessageIsKeptNotDelivered() {
         val (client, ws) = withCatalog()
         val m = DelegateMention("claude", "review")
         val origin = client.consentOrigin.value
@@ -395,12 +413,22 @@ class CommandTransmissionTest {
         h.await(client.sessions) { list -> list.any { it.id == "s1" && it.handedOffTo == "s2" } }
         assertEquals(MentionResult.Locked, client.sendDelegated("s1", "x", emptyList(), m, origin))
         assertTrue(frames("send").isEmpty())
-        // ta-coik.56: the web's mention path never locks on runtimeArchived (chat-view.tsx:2799 only
-        // filters the handoff candidates); the server refuses.
+        // tth-w641: an archived chat gets nothing; the delegation is kept and goes again, as one, after Reopen.
         ws.send(row(""","runtimeArchived":true""", 4))
         h.await(client.sessions) { list -> list.any { it.id == "s1" && it.runtimeArchived } }
         assertEquals(MentionResult.Sent, client.sendDelegated("s1", "x", emptyList(), m, origin))
-        assertEquals("x", frames("send").single().str("text"))
+        assertTrue(frames("send").isEmpty())
+        val kept = client.failedSends.value.single()
+        assertEquals("x", kept.text)
+        assertTrue(kept.canSendAgain)
+        ws.send(row(""","runtimeArchived":false""", 5))
+        h.await(client.sessions) { list -> list.any { it.id == "s1" && !it.runtimeArchived } }
+        client.sendAgain(kept.key)
+        val sent = frames("send").single()
+        assertEquals("x", sent.str("text"))
+        assertEquals("claude", (sent.getValue("mention") as JsonObject).str("provider"))
+        assertEquals("review", (sent.getValue("mention") as JsonObject).str("mode"))
+        assertTrue(client.failedSends.value.isEmpty())
     }
 
     private fun outputBlock(client: RealTetherClient): com.tether.app.protocol.tree.JsObj {

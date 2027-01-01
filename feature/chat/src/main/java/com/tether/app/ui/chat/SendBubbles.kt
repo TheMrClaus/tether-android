@@ -310,7 +310,7 @@ private fun FailedSendBubbleBody(row: FailedSend, onDismiss: () -> Unit, onSendA
         }
         // ta-delivery A9 (spec 5.4): "Send again" (RotateCw + words, neutral, 44dp) on its own row, only where the
         // client still holds the whole content; one explicit tap re-dispatches it under the same key.
-        if (row.canSendAgain) {
+        if (row.canSendAgain && !LocalChatArchived.current) {
             TetherKey(
                 onClick = onSendAgain,
                 classes = KeyClasses.ButtonSecondary,

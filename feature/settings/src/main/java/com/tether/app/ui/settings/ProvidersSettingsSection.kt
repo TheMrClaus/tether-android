@@ -27,6 +27,7 @@ import com.tether.app.ui.text.SafeText
 import com.tether.app.client.ClaudeLoginLink
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.semantics.semantics
+import com.tether.app.client.ProviderCliSubProvider
 import androidx.compose.ui.semantics.password
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.platform.LocalClipboard
@@ -526,7 +527,7 @@ private fun Chevron() =
     Icon(TetherIcons.ChevronRight, contentDescription = null, tint = LocalTetherTokens.current.muted, modifier = Modifier.size(16.dp))
 
 @Composable
-private fun Hairline() = Box(Modifier.fillMaxWidth().height(1.dp).background(LocalTetherTokens.current.line))
+internal fun Hairline() = Box(Modifier.fillMaxWidth().height(1.dp).background(LocalTetherTokens.current.line))
 
 @Composable
 private fun ProviderCompactRow(
@@ -1059,7 +1060,7 @@ private fun ProviderDetailView(
                     }
                 }
                 nonClaudeAccounts.forEachIndexed { idx, account ->
-                    ProviderAccountItem(
+                    ProviderAccountRow(
                         entry = entry,
                         account = account,
                         controller = controller,
@@ -1355,8 +1356,12 @@ private fun AccountBand(content: @Composable ColumnScope.() -> Unit) {
     )
 }
 
+/**
+ * One account: its state, sign in, services, sign out, key and removal. Settings > Providers and Settings > Accounts
+ * ([ProviderAccountAccessList]) draw this same row. [onKeyPick]: a key picked for a service, where the new-account form is elsewhere.
+ */
 @Composable
-private fun ProviderAccountItem(
+internal fun ProviderAccountRow(
     entry: ProviderCliEntry,
     account: ProviderCliAccount,
     controller: ProviderCliController,
@@ -1364,6 +1369,7 @@ private fun ProviderAccountItem(
     signInSafe: Boolean,
     opener: LoginLinkOpener,
     onCopy: (String) -> Unit,
+    onKeyPick: ((ProviderCliSubProvider) -> Unit)? = null,
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
@@ -1372,6 +1378,7 @@ private fun ProviderAccountItem(
     val checking = controller.checkingAccountStatus[key] == true
     val login = controller.logins[key]
     val busy = controller.accountBusy
+    val signingIn = loginActive(login?.status)
     val name = SafeText.line(accountLabelText(account.label))
     val apiKey = account.authKind == "api-key"
     val unverified = status?.unverified == true
@@ -1414,6 +1421,8 @@ private fun ProviderAccountItem(
             )
         },
     ) {
+        // While this account signs in, the sign-in box is the one thing to act on (web provider-account-row.tsx).
+        if (signingIn) return@KvRow
         if (signInSafe && entry.supportsOAuth && !apiKey) {
             ProviderKey(
                 onClick = { if (multi) controller.openConnect(form, account.id) else controller.startLogin(entry.id, account.id) },
@@ -1468,7 +1477,14 @@ private fun ProviderAccountItem(
             known = services != null,
             loading = checking,
             reason = status?.error ?: unchecked ?: status?.detail,
-            onPick = { service, byKey -> controller.pickService(form, account.id, name, service, byKey) },
+            onPick = { service, byKey ->
+                if (byKey && onKeyPick != null) {
+                    form.connecting = null
+                    onKeyPick(service)
+                } else {
+                    controller.pickService(form, account.id, name, service, byKey)
+                }
+            },
             onSignOut = { service ->
                 form.connecting = null
                 form.signOutTarget = service.id
@@ -1481,7 +1497,7 @@ private fun ProviderAccountItem(
     }
 
     // Asked first, with the account and its folder named (web a5258c3b :1165-1212).
-    val asked = form.confirming?.takeIf { it.accountId == account.id }?.action
+    val asked = form.confirming?.takeIf { it.accountId == account.id && !signingIn }?.action
     if (asked != null) {
         val remove = asked == ProviderCliConfirm.Action.Remove
         AccountBand {
@@ -1591,14 +1607,15 @@ private fun ProviderAccountItem(
     }
 
     if (login != null && login.status != "idle") {
-        AccountBand { LoginSteps(entry, account, login, controller, form, opener, onCopy) }
+        AccountBand { LoginSteps(entry.id, entry.label, account.id, login, controller, form, opener, onCopy) }
     }
 }
 
 @Composable
-private fun LoginSteps(
-    entry: ProviderCliEntry,
-    account: ProviderCliAccount,
+internal fun LoginSteps(
+    provider: String,
+    providerLabel: String,
+    accountId: String,
     login: ProviderCliLoginState,
     controller: ProviderCliController,
     form: ProviderCliForm,
@@ -1607,22 +1624,46 @@ private fun LoginSteps(
 ) {
     val t = LocalTetherTokens.current
     val type = LocalTetherTypography.current
-    val multi = connectsServices(entry.id)
-    val service = controller.loginServices["${entry.id}:${account.id}"].takeIf { multi }
+    val multi = connectsServices(provider)
+    val touch = Modifier.heightIn(min = 48.dp)
+    val service = controller.loginServices["${provider}:${accountId}"].takeIf { multi }
     val open = login.status != "error" && login.status != "success"
     if (service != null) {
         Text(
-            tr("Sign {provider} in to {service}", "provider" to SafeText.line(entry.label), "service" to serviceName(entry.id, service, false)),
+            tr("Sign {provider} in to {service}", "provider" to SafeText.line(providerLabel), "service" to serviceName(provider, service, false)),
             color = t.ink,
             style = settingsText(type.ui, 13.44f, 650),
             modifier = Modifier.semantics { heading() },
         )
-        if (login.status != "success") serviceNotes(entry.id, SafeText.line(entry.label), service.id).forEach { InfoNote(it) }
+        if (login.status != "success") serviceNotes(provider, SafeText.line(providerLabel), service.id).forEach { InfoNote(it) }
     }
     if (login.status == "pending-url") {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             Icon(TetherIcons.Loader, contentDescription = null, tint = t.muted, modifier = Modifier.size(13.dp).spinning(true))
             InfoNote(LOGIN_STARTING)
+        }
+    }
+    // The instruction first, then the code, then the link: on a phone the reader leaves this screen with the link.
+    if (open && login.detail != null) {
+        InfoNote(
+            SafeText.line(signInLine(login)),
+            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    }
+    login.userCode?.takeIf { open }?.let { code ->
+        val shape = RoundedCornerShape(8.dp)
+        FlowRow(
+            modifier = Modifier.clip(shape).background(t.graphite).border(1.dp, t.line, shape).padding(horizontal = 13.dp, vertical = 8.2.dp),
+            horizontalArrangement = Arrangement.spacedBy(9.6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(SafeText.line(code), color = t.white, style = settingsText(type.mono, 16f, 700, trackingEm = 0.08f))
+            CopyKey(tr("Copy code"), code, onCopy, touch)
         }
     }
     // The repo's link rule (ClaudeLoginLink): only what a browser opens, its host drawn.
@@ -1638,7 +1679,7 @@ private fun LoginSteps(
                     tone = KeyTone.Primary,
                     label = tr("Open sign-in link"),
                     icon = TetherIcons.ExternalLink,
-                    modifier = Modifier.testTag(ProviderCliTags.OpenLink),
+                    modifier = touch.testTag(ProviderCliTags.OpenLink),
                 )
                 if (link.web) {
                     Text(
@@ -1650,38 +1691,25 @@ private fun LoginSteps(
                         modifier = Modifier.testTag(ProviderCliTags.LinkHost),
                     )
                 }
-                CopyKey(tr("Copy link"), url, onCopy)
+                CopyKey(tr("Copy link"), url, onCopy, touch)
             }
             ProviderKey(
-                onClick = { controller.cancelLogin(entry.id, account.id) },
+                onClick = { controller.cancelLogin(provider, accountId) },
                 label = tr("Cancel"),
                 icon = TetherIcons.X,
-                modifier = Modifier.testTag(ProviderCliTags.CancelLogin),
+                modifier = touch.testTag(ProviderCliTags.CancelLogin),
             )
         }
     }
     if (unopened && link != null) ErrorNote(if (link.web) ClaudeAccountsCopy.LINK_UNOPENED else ClaudeAccountsCopy.LINK_UNOPENED_APP)
-    login.userCode?.takeIf { open }?.let { code ->
-        val shape = RoundedCornerShape(8.dp)
-        FlowRow(
-            modifier = Modifier.clip(shape).background(t.graphite).border(1.dp, t.line, shape).padding(horizontal = 13.dp, vertical = 8.2.dp),
-            horizontalArrangement = Arrangement.spacedBy(9.6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(SafeText.line(code), color = t.white, style = settingsText(type.mono, 16f, 700, trackingEm = 0.08f))
-            CopyKey(tr("Copy code"), code, onCopy)
-        }
-    }
-    if (open && login.detail != null) InfoNote(SafeText.line(if (multi) signInLine(login) else login.detail.orEmpty()))
     if (login.status == "awaiting-code") {
-        val code = form.codes[account.id].orEmpty()
+        val code = form.codes[accountId].orEmpty()
         SubmitRow(
             field = {
                 ProviderInput(
                     tr("Authorization code"),
                     code,
-                    { form.codes[account.id] = it },
+                    { form.codes[accountId] = it },
                     if (multi) tr("Paste the code or address…") else tr("Paste authorization code…"),
                     autoCorrect = false,
                     showLabel = false,
@@ -1689,47 +1717,52 @@ private fun LoginSteps(
             },
         ) {
             ProviderKey(
-                onClick = { controller.submitLoginCode(entry.id, account.id, code.trim()) },
+                onClick = { controller.submitLoginCode(provider, accountId, code.trim()) },
                 enabled = code.isNotBlank(),
                 tone = KeyTone.Primary,
                 label = tr("Submit code"),
+                modifier = touch,
             )
         }
     }
     if (login.status == "success") {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             Icon(TetherIcons.Check, contentDescription = null, tint = t.css.run, modifier = Modifier.size(13.dp))
             Text(tr("Signed in successfully."), color = t.css.run, style = settingsText(type.ui, 12.16f, 400, lineHeight = 1.4f))
         }
     }
     login.error?.let { ErrorNote(SafeText.line(it)) }
-    login.command?.let { TerminalCommand(null, it, onCopy) }
+    login.command?.let { TerminalCommand(null, it, onCopy, touch) }
     if (service != null && login.status == "error") {
         KeyRow {
             ProviderKey(
-                onClick = { controller.cancelLogin(entry.id, account.id) { controller.openConnect(form, account.id) } },
+                onClick = { controller.cancelLogin(provider, accountId) { controller.openConnect(form, accountId) } },
                 label = tr("Choose another service"),
-                modifier = Modifier.testTag(ProviderCliTags.ChooseAnother),
+                modifier = touch.testTag(ProviderCliTags.ChooseAnother),
             )
         }
     }
     val command = service?.linkCommand
     if (command != null && login.command == null && login.status != "success") {
-        TerminalCommand(tr("Or run this in a terminal on the Tether computer"), command, onCopy)
+        TerminalCommand(tr("Or run this in a terminal on the Tether computer"), command, onCopy, touch)
     }
 }
 
 /** A command to paste on the host, shown exactly as it will paste. */
 @Composable
-private fun TerminalCommand(title: String?, command: String, onCopy: (String) -> Unit) {
+private fun TerminalCommand(title: String?, command: String, onCopy: (String) -> Unit, keyModifier: Modifier = Modifier) {
     title?.let { InfoNote(it) }
     Text(SafeText.exact(command), color = LocalTetherTokens.current.ink, style = settingsText(LocalTetherTypography.current.mono, 11.52f, 400, lineHeight = 1.45f))
-    KeyRow { CopyKey(tr("Copy command"), command, onCopy) }
+    KeyRow { CopyKey(tr("Copy command"), command, onCopy, keyModifier) }
 }
 
 /** Says tr("Copied") for a moment, as the web's copy keys do. */
 @Composable
-internal fun CopyKey(label: String, text: String, onCopy: (String) -> Unit) {
+internal fun CopyKey(label: String, text: String, onCopy: (String) -> Unit, modifier: Modifier = Modifier) {
     var copied by remember(text) { mutableStateOf(false) }
     LaunchedEffect(copied) {
         if (copied) {
@@ -1743,6 +1776,7 @@ internal fun CopyKey(label: String, text: String, onCopy: (String) -> Unit) {
             copied = true
         },
         label = if (copied) tr("Copied") else label,
+        modifier = modifier,
         icon = TetherIcons.Copy,
     )
 }
@@ -1791,7 +1825,7 @@ private fun CompactGroupSection(
 }
 
 @Composable
-private fun CompactCard(content: @Composable () -> Unit) {
+internal fun CompactCard(content: @Composable () -> Unit) {
     val t = LocalTetherTokens.current
     val shape = RoundedCornerShape(12.dp)
     Column(

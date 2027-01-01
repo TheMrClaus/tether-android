@@ -37,6 +37,7 @@ internal fun PtTable.ptBrReducer() {
     text("Anthropic could not confirm the account's limit state", "a Anthropic não conseguiu confirmar a situação dos limites da conta")
     text("Anthropic could not confirm the reset", "a Anthropic não conseguiu confirmar a renovação")
     text("Anthropic does not know this grant", "a Anthropic não conhece esta renovação")
+    text("Archived", "Arquivada", ctx = "state")
     text("At the limit now", "No limite agora")
     text("At the limit now ({windows})", "No limite agora ({windows})")
     text("At the limit now ({windows}) · weekly resets naturally in {weekly}", "No limite agora ({windows}) · o limite semanal renova sozinho em {weekly}")

@@ -6,7 +6,7 @@ import com.tether.app.protocol.i18n.trn
 /** The words of Shared setup, under the web's key names (lib/i18n/en, `settings.sharedSetup.*`). */
 internal object SetupText {
     val navTitle: String get() = tr("Shared setup")
-    val navSub: String get() = tr("Rules and instructions for every account")
+    val navSub: String get() = tr("Rules, agents, skills and instructions for every account")
     val libIntro: String get() = tr("Write a rule once and every Claude account follows it. New chats use it from the start. Running chats may pick it up later.")
     val libAdd: String get() = tr("Add rule")
     val libInstructions: String get() = tr("Shared instructions")
@@ -39,6 +39,7 @@ internal object SetupText {
     fun whoOwn(count: Int): String = trn(count, "{n} account keeps its own", "{n} accounts keep their own")
     fun whoChoose(count: Int): String = trn(count, "{n} account needs your choice", "{n} accounts need your choice")
     fun whoProblem(count: Int): String = trn(count, "{n} account did not get it", "{n} accounts did not get it")
+    fun whoDiffers(count: Int): String = trn(count, "{n} unticked account has it", "{n} unticked accounts have it")
     fun rowFiles(types: String): String = tr("Only for {types} files", "types" to types)
     val chipHand: String get() = tr("Made by hand")
     val chipChanged: String get() = tr("Changed by hand")

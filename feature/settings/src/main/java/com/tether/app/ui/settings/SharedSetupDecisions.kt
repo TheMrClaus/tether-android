@@ -112,9 +112,11 @@ internal sealed interface SetupWhoEnd {
     data class Choose(val count: Int) : SetupWhoEnd
     data class Problem(val count: Int) : SetupWhoEnd
     data class Own(val count: Int) : SetupWhoEnd
+    /** Skills only: unticked accounts that have it. */
+    data class Differs(val count: Int) : SetupWhoEnd
 
     /** Waits for him: listed first, in amber. */
-    val asks: Boolean get() = this is Choose || this is Problem
+    val asks: Boolean get() = this is Choose || this is Problem || this is Differs
 }
 
 internal fun whoEnd(who: SetupWho, accounts: List<SetupAccount>, targets: List<SetupTarget> = emptyList()): SetupWhoEnd {

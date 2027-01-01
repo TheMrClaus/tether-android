@@ -94,6 +94,7 @@ private fun PtTable.ptBrNet1() {
     text("Could not reach the GitHub status service.", "Não foi possível acessar o serviço de status do GitHub.")
     text("Could not read that folder.", "Não foi possível ler essa pasta.")
     text("Could not read the server update status.", "Não foi possível ler o status de atualização do servidor.")
+    text("Could not reopen this chat. Try again.", "Não foi possível reabrir esta conversa. Tente de novo.")
     text("Could not start the Claude login.", "Não foi possível iniciar o login do Claude.")
     text("Could not start the GitHub login.", "Não foi possível iniciar o login do GitHub.")
     text("Could not start the side chat: the secure link dropped. Try again.", "Não foi possível iniciar a conversa paralela: a conexão segura caiu. Tente de novo.")
@@ -170,6 +171,8 @@ private fun PtTable.ptBrNet1() {
     text("Interrupt the current turn — the handover instruction then runs", "Interromper o turno atual — a instrução de transferência é executada em seguida")
     text("Interrupt the current turn — the handover then starts right away", "Interromper o turno atual — a transferência começa logo em seguida")
     text("Interrupt — this session stops before writing its handover prompt, so the handover ends", "Interromper — esta sessão para antes de escrever o prompt de transferência, e assim a transferência termina")
+    text("Its folder is gone, so you can read this chat but not continue it.", "A pasta não existe mais. Você pode ler esta conversa, mas não continuá-la.")
+    text("Its worktree is still being cleaned up. Try again when that has finished.", "A worktree ainda está sendo limpa. Tente de novo quando terminar.")
     text("Kept from {sourceName}: {sandbox}, {approvals}, {reviewer}. Pick a mode to replace it.", "Mantido de {sourceName}: {sandbox}, {approvals}, {reviewer}. Escolha um modo para substituir.")
     text("Leave empty to name it automatically", "Deixe vazio para dar um nome automaticamente")
     text("Loading…", "Carregando…")
@@ -264,6 +267,7 @@ private fun PtTable.ptBrNet1() {
     text("Runs tools without asking and with no Codex sandbox", "Executa ferramentas sem perguntar e sem sandbox do Codex")
     text("Runs tools without asking.", "Executa ferramentas sem perguntar.")
     text("Save", "Salvar")
+    text("Saved. Reopen the chat to send.", "Salvo. Reabra a conversa para enviar.")
     text("Selected", "Selecionada")
     text("Server restarting…", "Servidor reiniciando…")
     text("Server update available", "Atualização do servidor disponível")
@@ -404,14 +408,17 @@ private fun PtTable.ptBrNet1() {
     text("There’s no handover to stop — it already ended.", "Não há transferência para parar — ela já terminou.")
     text("This app doesn't know this mode; it may run tools without asking", "Este app não conhece esse modo; ele pode executar ferramentas sem perguntar")
     text("This can’t wait for the handover. Stop handover first, or send text — it goes to the new session.", "Isto não pode aguardar a transferência. Use Parar transferência primeiro ou envie texto — ele vai para a nova sessão.")
+    text("This chat is no longer in Tether. Look for it in the CLI history.", "Esta conversa não está mais no Tether. Procure no histórico da CLI.")
+}
+
+private fun PtTable.ptBrNet2() {
+    text("This chat was handed off; continue in the session that took it over.", "Esta conversa foi transferida. Continue na sessão que a assumiu.")
+    text("This chat was imported read only, so it cannot be continued.", "Esta conversa foi importada somente para leitura e não pode ser continuada.")
     text("This checkout's .git file was changed, so its teardown will not run.", "O arquivo .git deste checkout foi alterado, então o teardown dele não será executado.")
     text("This device has no running turn. Your answer was not sent.", "Este dispositivo não tem turno em execução. Sua resposta não foi enviada.")
     text("This device has no running turn. Your decision was not sent.", "Este dispositivo não tem turno em execução. Sua decisão não foi enviada.")
     text("This device was unpaired from the server. Pair it again to reconnect.", "Este dispositivo foi despareado do servidor. Pareie de novo para reconectar.")
     text("This engine can't hand over yet.", "Esta engine ainda não consegue transferir.")
-}
-
-private fun PtTable.ptBrNet2() {
     text("This file could not be opened.", "Não foi possível abrir este arquivo.")
     text("This file is too large to open here.", "Este arquivo é grande demais para abrir aqui.")
     text("This folder could not be opened.", "Não foi possível abrir esta pasta.")
@@ -586,6 +593,7 @@ private fun PtTable.ptBrNet2() {
     text("{hint} Tether sets this when the session starts; the session then shows what Reasonix reports.", "{hint} O Tether define isso quando a sessão começa; depois a sessão mostra o que o Reasonix informa.")
     text("{path} is not tracked by git, so deleting it cannot be undone.", "{path} não é rastreado pelo Git, então a exclusão não pode ser desfeita.")
     text("{policy} sandbox", "sandbox {policy}")
+    text("{provider} was removed from Tether, so you can read this chat but not continue it.", "{provider} foi removido do Tether. Você pode ler esta conversa, mas não continuá-la.")
     text("{sentence}, reading from {ago}", "{sentence}, leitura feita {ago}")
     text("{window} not reported", "{window}: não informada")
     text("{window} {percent} percent used", "{window}: {percent} por cento usado")

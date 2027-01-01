@@ -154,7 +154,10 @@ value class QueuedMessageView(val obj: JsObj) {
     val isPeer: Boolean get() = origin == QueuedOrigin.SYSTEM && noticeKind == QueuedOrigin.PEER
 
     /** v150 + tth-y1hv: twin of [QueuedMessage.isListedInComposer]. */
-    val isListedInComposer: Boolean get() = isOperatorMessage || isHandoverRequest || isPeer
+    val isListedInComposer: Boolean get() = isOperatorMessage || isHandoverRequest || isPeer || isReopenHeld
+
+    /** tth-w641: twin of [QueuedMessage.isReopenHeld]. */
+    val isReopenHeld: Boolean get() = held && heldReason == "reopened"
 
     /** v136 (issue #229): when a deferred ("next-call") message was queued (epoch ms); null otherwise. */
     val queuedAt: Double? get() = obj.number("queuedAt")

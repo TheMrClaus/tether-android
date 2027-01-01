@@ -168,6 +168,9 @@ private const val BROWSE_TIMEOUT_MS: Long = PendingInput.UNACKED_CLOSE_MS
 private const val MAX_WORKTREE_LOG_LINES = 200
 private const val MAX_WORKTREE_LOG_LINE_CHARS = 500
 
+/** lib/protocol-enums.ts LIMITS.USER_MESSAGE_BYTES: the most text a `queue-edit` frame may carry (UTF-8 bytes). */
+const val QUEUE_TEXT_MAX_BYTES = 64 * 1024
+
 /** protocol-validate.mjs "dismiss-notice": `isNonEmptyString(dismissKey, 512)`. */
 private const val DISMISS_KEY_MAX = 512
 
@@ -741,6 +744,10 @@ class RealTetherClient(
             field = value
             publishPendingSends()
         }
+
+    // tth-w641, guarded by [lock]: [pendingOrigin]'s records an archive parked, by key. Never drained or expired;
+    // each is a failed row until Dismiss, Send again, or the server proving it accepted the key.
+    private val parked = LinkedHashMap<String, PendingInput.ParkedRecord>()
     // The canonical origin [pendingStore] belongs to. Null = not bound to a
     // server yet (a fresh process before its first start(), or after stop()).
     private var pendingOrigin: String? = null
@@ -1746,7 +1753,7 @@ class RealTetherClient(
     private fun currentOriginLocked(): String? = baseUrlValue?.let { serverOrigin(it.toString()) }
 
     /** A store set aside for [SetAsideStore]'s origin; [cleared] are its tombstones. */
-    private class SetAsideStore(val store: PendingStore, val cleared: List<String>)
+    private class SetAsideStore(val store: PendingStore, val cleared: List<String>, val parked: List<PendingInput.ParkedRecord>)
 
     /**
      * What an origin switch leaves to do outside the lock: persist [write] (the
@@ -1762,6 +1769,7 @@ class RealTetherClient(
         val cleared: List<String>,
         // The store was not merged with its origin's slot yet: merge on write.
         val mergeWithDisk: Boolean,
+        val parked: List<PendingInput.ParkedRecord>,
     )
 
     /**
@@ -1792,13 +1800,14 @@ class RealTetherClient(
         var write: SetAsideWrite? = null
         var discarded = 0
         if (owner != null) {
-            if (pendingLoaded || store.records.isNotEmpty()) {
+            if (pendingLoaded || store.records.isNotEmpty() || parked.isNotEmpty()) {
                 val prior = setAside[owner]
                 val keptCleared = ((prior?.cleared ?: emptyList()) + cleared).distinct().takeLast(PendingInput.MAX_TOMBSTONES)
                 val kept = if (prior == null) store else PendingInput.mergeStores(store, prior.store, keptCleared)
-                setAside[owner] = SetAsideStore(kept, keptCleared)
+                val keptParked = (prior?.parked.orEmpty() + parked.values).associateBy { it.record.key }.values.toList()
+                setAside[owner] = SetAsideStore(kept, keptCleared, keptParked)
                 pendingVersion++
-                write = SetAsideWrite(owner, pendingVersion, pendingWipe, kept, keptCleared, mergeWithDisk = !pendingLoaded)
+                write = SetAsideWrite(owner, pendingVersion, pendingWipe, kept, keptCleared, mergeWithDisk = !pendingLoaded, parked = keptParked)
             }
         } else {
             discarded = store.records.size
@@ -1976,10 +1985,15 @@ class RealTetherClient(
             emptySet()
         }
         var photoLost = GivenUp.NONE
+        var parkedLost = GivenUp.NONE
+        var parkedKept = GivenUp.NONE
         val expired = synchronized(lock) {
             if (pendingLoaded || pendingOrigin != origin || currentOriginLocked() != origin) return
             val restore = restorePendingLocked(raw, setAside.remove(origin), stored)
             photoLost = givenUpLocked(restore.lost)
+            val (lost, whole) = restore.parked.partition { it.lost }
+            parkedLost = givenUpLocked(lost.map { it.record })
+            parkedKept = givenUpLocked(whole.map { it.record })
             givenUpLocked(restore.expired)
         }
         if (expired.records.isNotEmpty()) emitError(undeliveredMessage(expired.records))
@@ -1987,7 +2001,10 @@ class RealTetherClient(
         recordFailed(photoLost, FailedSendReason.PhotoLost)
         // ta-coik.19: as the web's first sweep would (use-tether.ts 90fbb9f :1300-1304), failed bubbles.
         recordFailed(expired)
+        recordFailed(parkedLost, FailedSendReason.PhotoLost)
+        recordFailed(parkedKept)
         persistPending()
+        parkArchivedPending()
         attachPendingSessionsThenDrain()
     }
 
@@ -2071,7 +2088,7 @@ class RealTetherClient(
                     val store = PendingInput.fromPersisted(raw)
                     if (store.records.size != count) continue // malformed records: kept
                     val expiry = PendingInput.expireRecords(store, clock())
-                    if (expiry.store.records.isNotEmpty()) continue
+                    if (expiry.store.records.isNotEmpty() || PendingInput.hasParked(raw)) continue
                     if (synchronized(lock) { pruneSkippedLocked(origin) }) continue
                     if (expiry.unsent.isNotEmpty()) {
                         val n = expiry.unsent.size
@@ -3806,22 +3823,7 @@ class RealTetherClient(
             }
             is ServerMessage.SessionUpdate -> {
                 if (message.session.runtimeArchived) {
-                    // use-tether.ts:827 — an archived session refuses every send: drop its records.
-                    val changed = synchronized(lock) {
-                        if (socket !== webSocket) return@synchronized false
-                        val next = PendingInput.forgetSession(pendingStore, message.session.id)
-                        if (next === pendingStore) return@synchronized false
-                        forgetLocked(pendingStore.records.filter { it.sessionId == message.session.id }.map { it.key })
-                        pendingStore = next
-                        true
-                    }
-                    if (changed) persistPending()
-                    // use-tether.ts 90fbb9f :846-852: its failed bubbles can never be retried; drop them too.
-                    ifCurrent(webSocket) {
-                        updateFailed { current ->
-                            current.filter { it.sessionId != message.session.id }.takeIf { it.size != current.size } ?: current
-                        }
-                    }
+                    if (synchronized(lock) { socket === webSocket }) parkArchivedPending(also = message.session.id)
                 }
                 ifCurrent(webSocket) {
                     upsertSessionLocked(message.session)
@@ -3936,6 +3938,9 @@ class RealTetherClient(
                     null -> if (message.requestId != null && message.sessionId == null && message.code?.startsWith("slash_") == true) {
                         val words = SlashReasons.newChat(message.code!!, LabelText.label(message.commandName), message.control)
                         emitServerErrorIfCurrent(webSocket, words ?: message.message)
+                    } else if (message.code == "archived_saved") {
+                        // GH #350: an archived chat's edit that was kept, worded here by its code.
+                        emitServerErrorIfCurrent(webSocket, tr("Saved. Reopen the chat to send."))
                     } else if (message.requestId == null && ForkActions.readsAsForkSentence(message.code)) {
                         emitServerErrorIfCurrent(webSocket, ForkActions.errorText(message.code, message.message))
                     } else {
@@ -4106,15 +4111,21 @@ class RealTetherClient(
             snapshotSeqState.value += 1
             // v175: a press in flight when the link dropped is settled by the replayed state; its refusals stay.
             proposalLocalState.update { current -> current.filterValues { it.refusal != null } }
-            sessionsState.value = message.sessions.sortedByDescending { it.updatedAt }
+            // tth-w641: a chat opened from the archived list is not in this list; the open one stays.
+            val sent = message.sessions.mapTo(HashSet()) { it.id }
+            val kept = sessionsState.value.filter {
+                it.id !in sent && it.id in adoptedArchived && (it.id in subscribed || it.id == focusSessionId)
+            }
+            val listed = message.sessions + kept
+            sessionsState.value = listed.sortedByDescending { it.updatedAt }
             listedSessionIds.clear()
-            message.sessions.mapTo(listedSessionIds) { it.id }
+            listed.mapTo(listedSessionIds) { it.id }
             // ta-dl4: a session the server no longer lists (and this client is not subscribed to)
             // drops its inspector replies.
             worktreeScriptsState.value = worktreeScriptsState.value.filterKeys(::knownSessionLocked)
             changeRequestsState.value = changeRequestsState.value.filterKeys(::knownSessionLocked)
             worktreeLogsState.value = worktreeLogsState.value.filterKeys(::knownSessionLocked)
-            mirrorOriginLocked()?.let { mirrorLink?.sessions(it, message.sessions, full = true) }
+            mirrorOriginLocked()?.let { mirrorLink?.sessions(it, listed, full = true) }
             providersState.value = message.providers
             workspaceRootState.value = message.workspaceRoot
             hiddenAgentSessionCountState.value = message.hiddenAgentSessionCount
@@ -4181,6 +4192,7 @@ class RealTetherClient(
             toAttach = first.map { it to afterSeqForLocked(it) }
             deferredHydration = ids.filter { it !in first }
         }
+        parkArchivedPending()
         // On THIS socket only: if it is gone by now, the next one re-attaches.
         for ((sessionId, afterSeq) in toAttach) {
             sendFrameOn(webSocket, ClientMessage.Attach(sessionId, afterSeq))
@@ -4616,6 +4628,43 @@ class RealTetherClient(
         mirrorOriginLocked()?.let { mirrorLink?.sessions(it, listOf(session), full = false) }
     }
 
+    // tth-w641, guarded by [lock]: chats opened from the archived list.
+    private val adoptedArchived = HashSet<String>()
+
+    override fun adoptArchived(session: AgentSession) {
+        synchronized(lock) {
+            adoptedArchived.add(session.id)
+            if (sessionsState.value.none { it.id == session.id }) upsertSessionLocked(session)
+        }
+        parkArchivedPending()
+    }
+
+    /** Caller holds [lock]. */
+    private fun archivedLocked(sessionId: String): Boolean = sessionsState.value.any { it.id == sessionId && it.runtimeArchived }
+
+    /**
+     * tth-w641: an archived session refuses every send, so its records can never be accepted. They are not dropped: each
+     * leaves the pending store for [parked] and shows as a "Not delivered" message to read, copy and dismiss. [also] is a
+     * session the server just said is archived, before the list shows it.
+     */
+    private fun parkArchivedPending(also: String? = null) {
+        val given = synchronized(lock) {
+            val records = pendingStore.records.filter {
+                it.key !in refusing && (it.sessionId == also || archivedLocked(it.sessionId))
+            }
+            if (records.isEmpty()) return
+            forgetLocked(records.map { it.key })
+            for (record in records) {
+                attachmentUploads?.release(record.key)
+                parked[record.key] = PendingInput.ParkedRecord(record)
+                pendingStore = PendingInput.discardKey(pendingStore, record.key).store
+            }
+            givenUpLocked(records)
+        }
+        recordFailed(given)
+        persistPending()
+    }
+
     // ------------------------------------------------------------------
     // Durable send (§5.6)
     // ------------------------------------------------------------------
@@ -4700,8 +4749,8 @@ class RealTetherClient(
             // ta-2ew (R3): a first message bound to its create's socket goes on that socket only.
             if (expectedEpoch != null && expectedEpoch != epoch) return@synchronized AttachmentSendResult.NotConnected
             val ws = socket ?: return@synchronized AttachmentSendResult.NotConnected
-            // ta-coik.25: nothing about the session's liveness, listing, read-only, handed-off or
-            // archived state: the web's filePending puts the send on any open socket (use-tether.ts
+            // ta-coik.25: nothing about the session's liveness, listing, read-only or handed-off
+            // state refuses (an archived one is filed and parked below): the web's filePending puts the send on any open socket (use-tether.ts
             // 90fbb9f :643-695), a session whose snapshot has not landed included, and the server
             // answers a refusal with an `error`. Only what the web's composer decides stays: `busy`
             // is the projection's activeTurnId (chat-view.tsx :1968, :3238-3241), and a delegate
@@ -4729,8 +4778,15 @@ class RealTetherClient(
                 forgetLocked(listOf(key))
                 return@synchronized AttachmentSendResult.NotLive
             }
+            // tth-w641: an archived chat gets nothing on the wire. The message is filed, then parked below as "Not delivered".
+            if (archivedLocked(sessionId)) {
+                forgetLocked(added.evicted.map { it.key })
+                evicted = givenUpLocked(added.evicted)
+                pendingStore = added.store
+                return@synchronized AttachmentSendResult.Sent
+            }
             val inlineFrame = if (uploadIds.isEmpty()) frame else ClientMessage.Send(sessionId, text, key, attachments, mention, context = context).encode()
-            val drain = PendingInput.sendableRecords(added.store, reconciledSessions).filter { it.key !in refusing }.mapNotNull { record ->
+            val drain = PendingInput.sendableRecords(added.store, reconciledSessions).filter { it.key !in refusing && !archivedLocked(it.sessionId) }.mapNotNull { record ->
                 // Not bound to uploads: the inline frame built above. Bound: whatever its uploads allow now.
                 if (record.key == key && !bound) return@mapNotNull record.key to inlineFrame
                 frameForRecord(record)?.let { record.key to it.encode() }
@@ -4769,6 +4825,7 @@ class RealTetherClient(
         if (evicted.records.isNotEmpty()) emitError(queueFullNotice(evicted.records.size))
         // ta-coik.19 (use-tether.ts 90fbb9f :648): surfaced as failed bubbles, not dropped silently.
         recordFailed(evicted)
+        if (result == AttachmentSendResult.Sent) parkArchivedPending()
         if (result == AttachmentSendResult.Sent || result == AttachmentSendResult.NotConnected) persistPending()
         if (result == AttachmentSendResult.Sent && uploadIds.isNotEmpty()) failUploads()
         // Web #135: an attachment frame is large and never persisted, so a half-open socket
@@ -4817,7 +4874,8 @@ class RealTetherClient(
      * mention is the same durable path). r2: in ONE step under the lock, the same one that records it:
      * drawn for the server the outbox belongs to ([expectedOrigin] = [pendingOrigin], and the socket's,
      * when there is one: a switch can never slip between the check and the record); the session listed
-     * and neither read-only nor handed off (the web's composer locks; an archived session is the server's call); the mention one the catalog that server pushed
+     * and neither read-only nor handed off (the web's composer locks; in an archived session the record is parked, never
+     * sent); the mention one the catalog that server pushed
      * offers it. Otherwise nothing is recorded.
      */
     override fun sendDelegated(sessionId: String, text: String, attachments: List<Attachment>, mention: com.tether.app.protocol.DelegateMention, expectedOrigin: String?): MentionResult {
@@ -4893,7 +4951,24 @@ class RealTetherClient(
             (next !== pendingStore).also { pendingStore = next }
         }
         if (changed) persistPending()
-        sendFrame(ClientMessage.QueueEdit(sessionId, queueId, text))
+        val frame = if (releasesAsStored(sessionId, queueId, text)) {
+            ClientMessage.QueueEdit(sessionId, queueId, release = true)
+        } else {
+            ClientMessage.QueueEdit(sessionId, queueId, text)
+        }
+        sendFrame(frame)
+    }
+
+    /**
+     * tth-w641: "Send again" on a held row whose text is as stored sends `release`, not the text. No protocol number names the
+     * servers that read `release`, so it is used only where the text form cannot serve: a row a reopen held (only such a server
+     * writes that reason), and a stored text every server refuses (empty: a message of only files; or over the frame's cap).
+     * Every other held row keeps the text form, which old and new servers both release.
+     */
+    private fun releasesAsStored(sessionId: String, queueId: String, text: String): Boolean {
+        val row = sessionStore.projections.value[sessionId]?.queuedMessages?.firstOrNull { it.queueId == queueId } ?: return false
+        if (!row.held || row.text != text) return false
+        return row.isReopenHeld || text.isEmpty() || text.toByteArray(Charsets.UTF_8).size > QUEUE_TEXT_MAX_BYTES
     }
 
     override fun queueRemove(sessionId: String, queueId: String) {
@@ -4920,23 +4995,37 @@ class RealTetherClient(
      */
     private fun drainPending() {
         failUploads()
+        // A send filed for a chat already archived never waits to go out after a Reopen.
+        parkArchivedPending()
         val ws: WebSocket
         val frames: List<ClientMessage>
+        val records: List<PendingRecord>
         synchronized(lock) {
             if (!pendingLoaded || !socketOpen || !handshakeDone) return
             if (pendingOrigin == null || pendingOrigin != socketOrigin) return
             ws = socket ?: return
             // A2: a record whose photos are still uploading is held (no frame), not marked as tried.
             val sendable = PendingInput.sendableRecords(pendingStore, reconciledSessions)
-                .filter { it.key !in refusing }
+                .filter { it.key !in refusing && !archivedLocked(it.sessionId) }
                 .mapNotNull { record -> frameForRecord(record)?.let { record to it } }
             if (sendable.isEmpty()) return
             pendingStore = PendingInput.markSent(pendingStore, sendable.map { it.first.key }, clock())
             frames = sendable.map { it.second }
+            records = sendable.map { it.first }
         }
         raceHook?.invoke(RacePoint.DrainComputed, frames)
-        for (frame in frames) sendFrameOn(ws, frame)
+        for ((record, frame) in records.zip(frames)) sendRecordOn(ws, record, frame)
         persistPending()
+    }
+
+    /** [sendFrameOn] for a pending record: one an archive parked (or anything else dropped) since the drain read it stays. */
+    private fun sendRecordOn(expected: WebSocket, record: PendingRecord, message: ClientMessage) {
+        val text = message.encode()
+        synchronized(lock) {
+            if (socket !== expected || !socketOpen || !handshakeDone) return
+            if (archivedLocked(record.sessionId) || pendingStore.records.none { it.key == record.key }) return
+            sendLocked(expected, message, text)
+        }
     }
 
     /**
@@ -5176,7 +5265,7 @@ class RealTetherClient(
         synchronized(lock) {
             if (givenUp.generation != failedGeneration) return
             val before = failedSendsState.value.mapTo(HashSet()) { it.key }
-            updateFailed { PendingInput.recordFailed(it, givenUp.records, reason, details) }
+            updateFailed { PendingInput.recordFailed(it, givenUp.records, reason, details, keep = parked.keys) }
             // tth-87eo: only a row that was really added AND shows Send again keeps its bytes (a row that is not there, or
             // one already failed, keeps what it had); the bound then runs on this write's total.
             if (retainedFailed.retainNew(before, failedSendsState.value, givenUp.records)) reconcileRetainedLocked()
@@ -5264,11 +5353,19 @@ class RealTetherClient(
         if (keys.isEmpty()) return
         val set = keys as? Set<String> ?: keys.toHashSet()
         updateFailed { current -> current.filter { it.key !in set }.takeIf { it.size != current.size } ?: current }
+        unpark(set)
+    }
+
+    /** tth-w641: these keys are no longer parked: their slot entries go with the next write. */
+    private fun unpark(keys: Collection<String>) {
+        val changed = synchronized(lock) { keys.count { parked.remove(it) != null } > 0 }
+        if (changed) persistPending()
     }
 
     /** ta-coik.19 r2: drop every failed bubble and retire their generation. Caller holds [lock]. */
     private fun clearFailedSendsLocked() {
         failedGeneration++
+        parked.clear()
         updateFailed { emptyList() }
     }
 
@@ -5305,7 +5402,15 @@ class RealTetherClient(
             if (!pendingLoaded || haltedLocked()) return@synchronized false
             val row = failedSendsState.value.firstOrNull { it.key == key && it.canSendAgain } ?: return@synchronized false
             if (pendingStore.records.any { it.key == key }) return@synchronized false
-            val kind = if (turnRunning(row.sessionId)) PendingInput.KIND_QUEUE else PendingInput.KIND_SEND
+            if (sessionsState.value.any { it.id == row.sessionId && it.runtimeArchived }) return@synchronized false
+            // A parked delegation goes again as one: a `send` with its mention (a queue-add carries none).
+            val mention = parked[key]?.record?.mention
+            val running = turnRunning(row.sessionId)
+            // A running turn takes no delegated files (as [sendWithUploads]): the row stays.
+            if (mention != null && running && row.attachmentCount > 0) return@synchronized false
+            val kind = if (running && mention == null) PendingInput.KIND_QUEUE else PendingInput.KIND_SEND
+            // A parked reply is filed again with what it answers.
+            val context = parked[key]?.record?.context
             // tth-87eo: the retained bytes go back into the new record, which follows the spool rules like any send.
             val attachments = if (row.attachmentCount > 0) retainedFailed.take(key)?.takeIf { it.isNotEmpty() } else null
             if (row.attachmentCount > 0 && attachments == null) return@synchronized false
@@ -5325,7 +5430,7 @@ class RealTetherClient(
                     retainedFailed.retain(key, attachments)
                     return@synchronized false
                 }
-                val result = PendingInput.addRecord(pendingStore, key, kind, row.sessionId, row.text, clock(), attachments, null)
+                val result = PendingInput.addRecord(pendingStore, key, kind, row.sessionId, row.text, clock(), attachments, mention, context)
                 if (begun) {
                     // A partial begin (some null) cannot be bound: those that started are cancelled, the record goes inline.
                     if (!hub!!.bind(ids.filterNotNull(), key, kind, origin, row.sessionId)) ids.filterNotNull().forEach { hub.cancelStaged(it) }
@@ -5339,7 +5444,7 @@ class RealTetherClient(
                 updateFailed { current -> current.filter { it.key != key } }
                 return@synchronized true
             }
-            val result = PendingInput.addRecord(pendingStore, key, kind, row.sessionId, row.text, clock(), null, null)
+            val result = PendingInput.addRecord(pendingStore, key, kind, row.sessionId, row.text, clock(), null, mention, context)
             pendingStore = result.store
             clearedKeys.remove(key)
             forgetLocked(result.evicted.map { it.key })
@@ -5347,11 +5452,15 @@ class RealTetherClient(
             updateFailed { current -> current.filter { it.key != key } }
             true
         }
-        if (filed) afterRecord(evicted)
+        if (filed) {
+            unpark(listOf(key))
+            afterRecord(evicted)
+        }
     }
 
     override fun dismissFailedSend(key: String) {
         updateFailed { current -> current.filter { it.key != key }.takeIf { it.size != current.size } ?: current }
+        unpark(listOf(key))
     }
 
     private fun undeliveredMessage(unsent: List<PendingRecord>): String {
@@ -5378,7 +5487,7 @@ class RealTetherClient(
      * (sendableRecords itself has no age check). Caller holds [lock]; [raw] is
      * [pendingOrigin]'s slot. Returns the expired records, for the notice.
      */
-    private class Restore(val expired: List<PendingRecord>, val lost: List<PendingRecord>)
+    private class Restore(val expired: List<PendingRecord>, val lost: List<PendingRecord>, val parked: List<PendingInput.ParkedRecord>)
 
     private fun restorePendingLocked(raw: String?, overlay: SetAsideStore?, refusedStored: Set<String> = emptySet()): Restore {
         val persistedCleared = PendingInput.clearedFromPersisted(raw)
@@ -5386,18 +5495,33 @@ class RealTetherClient(
         overlay?.let { cleared.addAll(it.cleared) }
         cleared.addAll(clearedKeys)
         cleared.addAll(refusedStored)
+        // tth-w641: parked records come back as parked, never as something to send. What memory holds wins.
+        val held = (PendingInput.parkedFromPersisted(raw, attachmentSpool) + overlay?.parked.orEmpty() + parked.values)
+            .associateBy { it.record.key }
+        parked.clear()
+        parked.putAll(held)
+        cleared.addAll(held.keys)
         clearedKeys = LinkedHashSet(cleared.toList().takeLast(PendingInput.MAX_TOMBSTONES))
         var mine = pendingStore
         if (overlay != null) mine = PendingInput.mergeStores(mine, overlay.store, clearedKeys)
         val disk = fromDiskWithLost(raw)
         forgetLocked(disk.lost.map { it.key })
         val restored = PendingInput.restoredFromPreviousProcess(disk.store, clock())
-        val expiry = PendingInput.expireRecords(PendingInput.mergeStores(mine, restored, clearedKeys), clock())
+        var live = PendingInput.mergeStores(mine, restored, clearedKeys)
+        // An archived session's records are parked before the age rule: a parked row never falls off the failed list.
+        val archived = live.records.filter { it.key !in refusing && archivedLocked(it.sessionId) }
+        forgetLocked(archived.map { it.key })
+        for (record in archived) {
+            attachmentUploads?.release(record.key)
+            parked[record.key] = PendingInput.ParkedRecord(record)
+            live = PendingInput.discardKey(live, record.key).store
+        }
+        val expiry = PendingInput.expireRecords(live, clock())
         // ta-coik.19: assigned once, so the expired records never show as pending first.
         pendingStore = expiry.store
         forgetLocked(expiry.unsent.map { it.key })
         pendingLoaded = true
-        return Restore(expiry.unsent, disk.lost)
+        return Restore(expiry.unsent, disk.lost, parked.values.toList())
     }
 
     /** use-tether.ts:360 forget: tombstone removed keys, oldest falling off first. Caller holds [lock]. */
@@ -5434,11 +5558,15 @@ class RealTetherClient(
                 val snapshot = synchronized(lock) {
                     val origin = pendingOrigin
                     if (!pendingLoaded || origin == null) return@withLock
-                    PersistSnapshot(origin, pendingVersion, pendingStore, clearedKeys.toList())
+                    PersistSnapshot(origin, pendingVersion, pendingStore, clearedKeys.toList(), parked.values.toList())
                 }
                 if (snapshot.version <= (persistedVersions[snapshot.origin] ?: 0L)) return@withLock
                 try {
-                    val payload = PendingInput.toPersistable(snapshot.store, snapshot.cleared, attachmentSpool)
+                    val payload = PendingInput.withParked(
+                        PendingInput.toPersistable(snapshot.store, snapshot.cleared, attachmentSpool),
+                        snapshot.parked,
+                        attachmentSpool,
+                    )
                     settings.writePendingInput(snapshot.origin, payload)
                     persistedVersions[snapshot.origin] = snapshot.version
                     noteWrite(false, snapshot.store.records.map { it.key }.toSet() - PendingInput.persistedKeys(payload))
@@ -5475,7 +5603,11 @@ class RealTetherClient(
             keys += PendingInput.persistedKeys(settings.readUnattributedPendingInput())
             synchronized(lock) {
                 pendingStore.records.mapTo(keys) { it.key }
-                for (aside in setAside.values) aside.store.records.mapTo(keys) { it.key }
+                keys.addAll(parked.keys)
+                for (aside in setAside.values) {
+                    aside.store.records.mapTo(keys) { it.key }
+                    aside.parked.mapTo(keys) { it.record.key }
+                }
             }
             spool?.sweep(keys)
             // A2: an upload lives exactly as long as the record that owns it (deleted after the server acknowledged
@@ -5488,7 +5620,13 @@ class RealTetherClient(
         }
     }
 
-    private class PersistSnapshot(val origin: String, val version: Long, val store: PendingStore, val cleared: List<String>)
+    private class PersistSnapshot(
+        val origin: String,
+        val version: Long,
+        val store: PendingStore,
+        val cleared: List<String>,
+        val parked: List<PendingInput.ParkedRecord>,
+    )
 
     /**
      * Persist a store set aside by an origin switch into ITS origin's slot, in
@@ -5506,6 +5644,7 @@ class RealTetherClient(
                     var store = write.store
                     var cleared = write.cleared
                     var carry = emptyList<JsObj>()
+                    var keptParked = write.parked
                     if (write.mergeWithDisk) {
                         val raw = settings.readPendingInput(write.origin)
                         cleared = (PendingInput.clearedFromPersisted(raw) + cleared).distinct()
@@ -5515,8 +5654,11 @@ class RealTetherClient(
                         val disk = fromDiskWithLost(raw)
                         carry = disk.lostRaw
                         store = PendingInput.mergeStores(store, disk.store, cleared)
+                        keptParked = (PendingInput.parkedFromPersisted(raw, attachmentSpool) + keptParked)
+                            .associateBy { it.record.key }.values.toList()
                     }
-                    settings.writePendingInput(write.origin, PendingInput.toPersistable(store, cleared, attachmentSpool, carry))
+                    val payload = PendingInput.toPersistable(store, cleared, attachmentSpool, carry)
+                    settings.writePendingInput(write.origin, PendingInput.withParked(payload, keptParked, attachmentSpool))
                     persistedVersions[write.origin] = write.version
                     noteWrite(false)
                     sweepSpool()
@@ -5616,6 +5758,15 @@ class RealTetherClient(
      * ([FixedRouteHttp]) with the same per-call (server, credential) read as [files].
      */
     override val usage: UsageSource = HttpUsage(authHttp, authority = {
+        val (base, credential) = synchronized(lock) { baseUrlValue to credentialValue }
+        when {
+            base == null || credential == null -> FilesAuthority.SignedOut
+            blockedBeforeConnect(base) -> FilesAuthority.LocalNetworkBlocked
+            else -> FilesAuthority.Paired(base) { request -> request.authorize(credential, base) }
+        }
+    })
+
+    override val archived: ArchivedSource = HttpArchived(authHttp, authority = {
         val (base, credential) = synchronized(lock) { baseUrlValue to credentialValue }
         when {
             base == null || credential == null -> FilesAuthority.SignedOut

@@ -484,11 +484,13 @@ sealed interface ClientMessage {
         }
     }
 
-    data class QueueEdit(val sessionId: String, val queueId: String, val text: String) : ClientMessage {
+    /** Exactly one of [text] and [release] goes out. [release] (tth-w641): send a held row as it is stored. */
+    data class QueueEdit(val sessionId: String, val queueId: String, val text: String? = null, val release: Boolean = false) : ClientMessage {
         override fun toJsonObject() = frame("queue-edit") {
             put("sessionId", sessionId)
             put("queueId", queueId)
-            put("text", text)
+            if (text != null) put("text", text)
+            if (release) put("release", true)
         }
     }
 
@@ -1516,7 +1518,7 @@ private object ClientDecoders {
         "background-command" to { r -> ClientMessage.BackgroundCommand(r.str("sessionId")) },
         "stop-command" to { r -> ClientMessage.StopCommand(r.str("sessionId"), r.str("commandId")) },
         "queue-add" to { r -> ClientMessage.QueueAdd(r.str("sessionId"), r.str("queueId"), r.str("text"), r.o.strList("attachmentIds"), r.nested("context")?.let(MessageContext::from)) },
-        "queue-edit" to { r -> ClientMessage.QueueEdit(r.str("sessionId"), r.str("queueId"), r.str("text")) },
+        "queue-edit" to { r -> ClientMessage.QueueEdit(r.str("sessionId"), r.str("queueId"), r.o.str("text"), r.o.boolOrNull("release") == true) },
         "handover-request" to { r ->
             ClientMessage.HandoverRequest(r.str("sessionId"), r.o.obj("successor"), r.o.str("requestId"))
         },

@@ -1,5 +1,6 @@
 package com.tether.app.ui.sidebar
 
+import com.tether.app.protocol.model.AgentSession
 import com.tether.app.protocol.helpers.SessionDisplayRule
 import com.tether.app.protocol.helpers.SessionListHome
 import com.tether.app.protocol.helpers.Format
@@ -25,6 +26,12 @@ data class SidebarState(
     val sidebarSessions: List<SidebarEntry>,
     val filteredSessions: List<SidebarEntry>,
     val query: String = "",
+    /** GH #350: the server has the archived list: one "Archived" row and its sheet. False keeps today's group. */
+    val archivedListed: Boolean = false,
+    /** Every archived chat, listed folder or not. */
+    val archivedSessions: List<AgentSession> = emptyList(),
+    /** The history ids whose text matches [query]. */
+    val archivedTextHits: Set<String> = emptySet(),
     val harness: String? = null,
     val activeOnly: Boolean = false,
     val unreadOnly: Boolean = false,

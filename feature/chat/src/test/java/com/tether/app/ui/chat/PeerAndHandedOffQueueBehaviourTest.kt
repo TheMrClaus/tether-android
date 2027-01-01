@@ -130,6 +130,17 @@ class PeerAndHandedOffQueueBehaviourTest {
     }
 
     @Test
+    fun anArchivedHandedOffSourceOffersNoRemove() {
+        show(
+            ComposerFixtures.delivery(QueueSpec("a", "Mine."), tools = 0),
+            ComposerFixtures.session.copy(handedOffTo = "sess-0002", runtimeArchived = true),
+        )
+        rule.onNodeWithText("Mine.").assertExists()
+        rule.onNodeWithText("This chat is read only.").assertExists()
+        rule.onAllNodesWithContentDescription("Remove queued message").assertCountEquals(0)
+    }
+
+    @Test
     fun aHandedOffSourceWithNoRowsDrawsNoStrip() {
         show(ComposerFixtures.idle, ComposerFixtures.session.copy(handedOffTo = "sess-0002"))
         rule.onAllNodes(androidx.compose.ui.test.hasContentDescription("Message queue", substring = true)).assertCountEquals(0)

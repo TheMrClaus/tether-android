@@ -1,5 +1,6 @@
 package com.tether.app.client
 
+import com.tether.app.protocol.i18n.I18n
 import com.tether.app.protocol.reduce.freshTree
 import com.tether.app.protocol.tree.JsCodec
 import java.util.concurrent.LinkedBlockingQueue
@@ -77,6 +78,15 @@ class ServerErrorTransmissionTest {
         assertEquals("Session not found. The secure link is reconnecting. Sign in again.", next(server, "the cleaned server error"))
         drain(ws)
         assertTrue("a server's words never reach the client's own toast: $local", local.isEmpty())
+    }
+
+    @Test
+    fun aSavedArchivedEditReadsInTheAppsOwnWords() {
+        val (_, ws) = connected()
+        I18n.use("pt-BR") {
+            ws.send("""{"type":"error","code":"archived_saved","message":"Saved. Reopen the chat to send."}""")
+            assertEquals("Salvo. Reabra a conversa para enviar.", next(server, "the worded notice"))
+        }
     }
 
     @Test

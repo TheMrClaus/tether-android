@@ -2,6 +2,7 @@ package com.tether.app.ui.settings
 
 import com.tether.app.client.ClaudeAccount
 import com.tether.app.client.LabelText
+import com.tether.app.client.ProviderCliEntry
 import com.tether.app.client.Profile
 import com.tether.app.client.ProvidersList
 import com.tether.app.protocol.i18n.tr
@@ -25,6 +26,19 @@ internal data class SettingsAccountProjection(
 ) {
     fun canonicalEntity(entity: String?): String? {
         val parts = accountEntityParts(entity) ?: return entity
+        // A program's account under the name its reading has: `profile:<id>`, or "default" for the host's own.
+        val cli = accountEntityCli(parts.provider)
+        if (cli != null && entities.none { it.id == entity }) {
+            val reading = if (parts.accountId == "$cli-host-default") "default" else "profile:${parts.accountId}"
+            val id = RuntimeDeskEntities.account(parts.provider, reading)
+            if (entities.any { it.id == id }) return id
+        }
+        // "default" names the program: its first account when the readings name another.
+        if (parts.provider != "claude" && parts.accountId == "default" &&
+            entities.none { it.id == RuntimeDeskEntities.account(parts.provider, "default") }
+        ) {
+            entities.firstOrNull { accountEntityParts(it.id)?.provider == parts.provider }?.let { return it.id }
+        }
         val accountId = if (parts.provider == "claude") {
             when {
                 parts.accountId == "default" -> hostDefaultAccountId
@@ -51,9 +65,27 @@ internal data class SettingsAccountProjection(
 
 internal data class AccountEntityParts(val provider: String, val accountId: String)
 
+/** The `/api/providers` account an entity names: usage calls a profile's reading `profile:<id>` and the host's "default". */
+internal fun programAccountId(program: String, accountId: String): String =
+    if (accountId == "default") "$program-host-default" else accountId.removePrefix("profile:")
+
+/** web settings-profile-projection.ts `accountEntityProvider`: DeepSeek's program is `dsh`. */
+internal fun accountEntityProvider(program: String): String = if (program == "dsh") "deepseek" else program
+
+/** The program whose `/api/providers` accounts an entity's provider shows; null for Claude (its routes are its own). */
+internal fun accountEntityCli(provider: String): String? = when (provider) {
+    "deepseek" -> "dsh"
+    "codex", "antigravity", "opencode", "pi", "gemini" -> provider
+    else -> null
+}
+
+/** Only these programs ever have a usage reading. */
+internal fun accountEntityReadsUsage(provider: String): Boolean =
+    provider == "claude" || provider == "codex" || provider == "antigravity" || provider == "deepseek"
+
 internal fun accountEntityParts(entity: String?): AccountEntityParts? {
     if (entity == null) return null
-    val qualified = Regex("^(?:account|usage):(claude|codex|deepseek|antigravity):(.+)$").matchEntire(entity)
+    val qualified = Regex("^(?:account|usage):(claude|codex|deepseek|antigravity|opencode|pi|gemini):(.+)$").matchEntire(entity)
     if (qualified != null) return AccountEntityParts(qualified.groupValues[1], qualified.groupValues[2])
     val credential = Regex("^credential:(.+)$").matchEntire(entity)
     return credential?.let { AccountEntityParts("claude", it.groupValues[1]) }
@@ -76,6 +108,7 @@ internal object SettingsAccountProjector {
         credentials: List<ClaudeAccount>,
         usageItems: List<RuntimeDeskNavItem>,
         providers: ProvidersList?,
+        programs: List<ProviderCliEntry> = emptyList(),
     ): SettingsAccountProjection {
         val credentialAccounts = credentials.filter(::isProviderAccount).distinctBy { it.id }
         val credentialIds = credentialAccounts.mapTo(linkedSetOf()) { it.id }
@@ -155,6 +188,29 @@ internal object SettingsAccountProjector {
             records.putIfAbsent(id, RuntimeDeskNavItem(id, label, tr("Usage only"), group = tr("Provider accounts")))
         }
 
+        // Every installed program is listed, also one without a usage reading; its state is the sign-in's, not the reading's.
+        programs.filter { it.id != "claude" && it.installed }.forEach { program ->
+            val provider = accountEntityProvider(program.id)
+            val signedIn = providerSignedIn(program)
+            val state = when {
+                signedIn == true -> tr("Connected")
+                signedIn == false -> tr("Signed out")
+                program.supportsOAuth -> tr("Sign-in and accounts")
+                else -> tr("API key")
+            }
+            val listed = records.keys.filter { accountEntityParts(it)?.provider == provider }
+            listed.forEach { id ->
+                val accountId = accountEntityParts(id)?.accountId
+                val wanted = accountId?.let { programAccountId(program.id, it) }
+                val own = program.accounts.firstOrNull { it.id == wanted }?.loggedIn
+                records[id] = records.getValue(id).copy(supporting = own?.let { if (it) tr("Connected") else tr("Signed out") } ?: state)
+            }
+            if (listed.isEmpty()) {
+                val id = RuntimeDeskEntities.account(provider, "default")
+                records[id] = RuntimeDeskNavItem(id, safeLabel(program.label, program.id), state, group = tr("Provider accounts"))
+            }
+        }
+
         val labelCounts = records.values.groupingBy { it.label }.eachCount()
         val qualified = records.values.map { item ->
             if (labelCounts[item.label] == 1) item else {
@@ -163,7 +219,7 @@ internal object SettingsAccountProjector {
                     "claude" -> "Claude"
                     "codex" -> "Codex"
                     "antigravity" -> "Antigravity"
-                    else -> "DeepSeek"
+                    else -> programs.firstOrNull { accountEntityProvider(it.id) == parts?.provider }?.label ?: "DeepSeek"
                 }
                 item.copy(supporting = "$provider · ${parts?.accountId ?: item.id} · ${item.supporting ?: tr("Provider account")}")
             }

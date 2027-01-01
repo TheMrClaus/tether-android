@@ -526,7 +526,7 @@ internal fun identity(session: AgentSession, providers: List<ProviderInfo>, nowM
         SessionDisplayRule.State.Active -> "active"
         SessionDisplayRule.State.Background -> "background"
         SessionDisplayRule.State.Failed -> "failed"
-        else -> session.status
+        else -> if (display.archived) "exited" else session.status
     }
     val status = SessionDisplayRule.words(display)?.let(::app) ?: Format.statusCopy[shown]?.let(::app) ?: label(shown)
     return Identity(

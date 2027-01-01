@@ -441,7 +441,7 @@ private fun SideChatChat(
     val origin = side.forkOrigin
     val env = remember(side.id, seq, origin, sourceName) { SideChatEnv(sourceName, side.id, seq, origin?.throughTurnId, origin?.at) }
     val store = remember(side.id) { TranscriptScrollStore() }
-    CompositionLocalProvider(LocalSideChat provides env, LocalTranscriptScrollStore provides store) {
+    SideChatLocals(side, env, store) {
         // chat-view.tsx :2092: Ctrl/Cmd+F is the main chat's (the side variant has no find): consumed above ChatScreen's own handler.
         Box(
             Modifier.fillMaxSize().consumeCtrlF(),
@@ -459,6 +459,17 @@ private fun SideChatChat(
             )
         }
     }
+}
+
+/** What the side ChatView reads about itself: the shell's [LocalChatArchived] is the main chat's, not this one's (GH #350). */
+@Composable
+internal fun SideChatLocals(side: AgentSession, env: SideChatEnv, store: TranscriptScrollStore, content: @Composable () -> Unit) {
+    CompositionLocalProvider(
+        LocalSideChat provides env,
+        LocalTranscriptScrollStore provides store,
+        LocalChatArchived provides side.runtimeArchived,
+        content = content,
+    )
 }
 
 private fun Modifier.consumeCtrlF(): Modifier = onPreviewKeyEvent { event ->
