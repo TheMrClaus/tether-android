@@ -217,7 +217,7 @@ data class WorkspaceHeaderActions(
 @Composable
 fun WorkspaceHeader(
     session: AgentSession,
-    /** workspace-header.tsx `workspaceName`: the session's workspace, expanded only; null or blank draws no "/" either. */
+    /** workspace-header.tsx `workspaceName`: the session's folder name (MainShell's `sessionWorkspaceName`), expanded only; null or blank draws no "/" either. */
     workspaceName: String?,
     telemetryOpen: Boolean,
     linksOpen: Boolean,

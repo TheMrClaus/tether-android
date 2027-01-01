@@ -188,7 +188,7 @@ fun PhoneShell(
     workspaceLabel: String = tr("Workspace", ctx = "title"),
     /** T15.4: the Sessions rail exists (dashboard.tsx `showRail`): false on the Overview, so no drawer. */
     showRail: Boolean = true,
-    /** The workspace name the session bar's status line prints (dashboard.tsx: `projectName(workspaceGroupFor(cwd) ?? cwd)`). */
+    /** The folder name the session bar's status line prints (MainShell's `sessionWorkspaceName`, as the tablet header). */
     sessionWorkspace: (AgentSession) -> String = { com.tether.app.ui.util.projectName(SessionListHome.homeOf(it)) },
     /** The bar's page slot (topbar.tsx `phoneSlot`): the Usage range switch. */
     phoneSlot: (@Composable () -> Unit)? = null,
