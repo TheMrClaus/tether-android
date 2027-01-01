@@ -108,6 +108,7 @@ class SidebarControllerTest {
     }
 
     @Test fun pinningAndUnpinningABlockIsWrittenOwnerLevel() {
+        prefs = prefs.copy(pinnedProjects = listOf(F.APP))
         controller.togglePinned(F.DOCS, listOf(F.APP))
         controller.togglePinned(F.APP, listOf(F.APP, F.DOCS))
         assertEquals(
@@ -121,7 +122,7 @@ class SidebarControllerTest {
     }
 
     @Test fun addWorkspaceKeepsItUnfoldsItAndMakesItCurrent() {
-        prefs = prefs.copy(collapsedWorkspaces = listOf(F.DOCS))
+        prefs = prefs.copy(pinnedProjects = listOf(F.APP), collapsedWorkspaces = listOf(F.DOCS))
         controller.chooseWorkspace(F.DOCS, listOf(F.APP), current = F.ROOT)
         assertEquals(listOf(F.APP, F.DOCS), prefs.pinnedProjects)
         assertTrue(prefs.collapsedWorkspaces.isEmpty())
@@ -133,6 +134,29 @@ class SidebarControllerTest {
             ),
             client.frames,
         )
+    }
+
+    @Test fun pinningBeforeTheStoredPreferencesAreReadKeepsTheEarlierPins() {
+        // The first stored value arrives late: the UI still holds the defaults, the write runs on the store.
+        var stored = TetherPreferences.Default.copy(pinnedProjects = listOf(F.APP))
+        val writes = mutableListOf<(TetherPreferences) -> TetherPreferences>()
+        val early = SidebarController(
+            client = client,
+            readPreferences = { TetherPreferences.Default },
+            updatePreferences = { writes += it },
+            selectWorkspace = {},
+        )
+        early.chooseWorkspace(F.DOCS, emptyList(), current = F.DOCS)
+        writes.forEach { stored = it(stored) }
+        assertEquals(listOf(F.APP, F.DOCS), stored.pinnedProjects)
+        assertEquals(listOf(frame("""{"type":"set-server-settings","settings":{"pinnedWorkspaces":["${F.APP}","${F.DOCS}"]}}""")), client.frames)
+
+        writes.clear()
+        client.frames.clear()
+        early.togglePinned(F.ROOT, emptyList())
+        writes.forEach { stored = it(stored) }
+        assertEquals(listOf(F.APP, F.DOCS, F.ROOT), stored.pinnedProjects)
+        assertEquals(listOf(frame("""{"type":"set-server-settings","settings":{"pinnedWorkspaces":["${F.APP}","${F.DOCS}","${F.ROOT}"]}}""")), client.frames)
     }
 
     // ---- v93 watched discovery ---------------------------------------------------------------
