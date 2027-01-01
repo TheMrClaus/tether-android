@@ -647,7 +647,8 @@ fun SettingsFrame(
                     { RestartBanner(detailNarrow) }
                 } else null,
                 footer = if (setup != null && setupDraft != null &&
-                    !(setupDraft.kind == SetupKind.Own && setup.view?.own?.firstOrNull { it.accountId == setupDraft.id }?.editable == false)
+                    !(setupDraft.kind == SetupKind.Own && setup.view?.own?.firstOrNull { it.accountId == setupDraft.id }?.editable == false) &&
+                    !(setupDraft.kind == SetupKind.Skill && setup.skills?.readable == false)
                 ) {
                     { SetupSaveBar(setup, setupDraft) }
                 } else if (route.destination == RuntimeDeskDestinations.Preferences && (route.level == RuntimeDeskLevel.Detail || windowWidthDp() >= 768) && dirty) {
@@ -864,7 +865,9 @@ private fun RuntimeAccountsPanel(
         Box(Modifier.keepRuntimeDeskMounted(setupVisible)) { SharedSetupSection(sharedSetup, narrow, onOpenSync) }
     }
     if (RuntimeDeskEntities.AccountSync in mountedEntities) {
-        Box(Modifier.keepRuntimeDeskMounted(syncVisible)) { host.Sync() }
+        Box(Modifier.keepRuntimeDeskMounted(syncVisible)) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalSkillsInSharedSetup provides (sharedSetup?.skills != null)) { host.Sync() }
+        }
     }
     if (RuntimeDeskEntities.LimitsBalance in mountedEntities) {
         Box(Modifier.keepRuntimeDeskMounted(usageVisible)) {

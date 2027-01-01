@@ -82,7 +82,11 @@ internal fun SharedSetupSection(controller: SharedSetupController?, narrow: Bool
         when {
             controller != null && shelf != null && controller.page is SetupPage.Editor -> {
                 val page = controller.page as SetupPage.Editor
-                if (page.draft.kind == SetupKind.Own) SetupOwnPage(controller, page.draft, shelf) else SetupRulePage(controller, page, shelf, narrow)
+                when (page.draft.kind) {
+                    SetupKind.Own -> SetupOwnPage(controller, page.draft, shelf)
+                    SetupKind.Skill -> SetupSkillPage(controller, page.draft, shelf, narrow)
+                    else -> SetupRulePage(controller, page, shelf, narrow)
+                }
                 if (controller.asking) SetupLeaveDialog(controller)
             }
             controller != null && shelf != null && controller.page is SetupPage.Hand -> SetupHandPage(controller, controller.page as SetupPage.Hand, shelf, narrow)
@@ -139,8 +143,9 @@ private fun SetupList(c: SharedSetupController, view: SetupView, narrow: Boolean
             LoadFailed(failed, narrow, c::refresh, agent = true)
         }
     }
+    SkillList(c, narrow)
     Box(Modifier.padding(top = 24.dp)) {
-        ListRow(SetupText.libSync, SetupText.libSyncSub, tag = SharedSetupTags.Sync, onClick = onSync)
+        ListRow(if (c.skills != null) SetupSkillText.libSyncRest else SetupText.libSync, SetupText.libSyncSub, tag = SharedSetupTags.Sync, onClick = onSync)
     }
 }
 
@@ -219,6 +224,7 @@ internal fun whoText(end: SetupWhoEnd): String = when (end) {
     is SetupWhoEnd.Choose -> SetupText.whoChoose(end.count)
     is SetupWhoEnd.Problem -> SetupText.whoProblem(end.count)
     is SetupWhoEnd.Own -> SetupText.whoOwn(end.count)
+    is SetupWhoEnd.Differs -> SetupText.whoDiffers(end.count)
 }
 
 internal fun readReason(reason: String): String = when (reason) {
@@ -272,11 +278,18 @@ internal fun refusalText(why: SetupRefusal, agent: Boolean = false): String = wh
         .filter { it.isNotEmpty() }.joinToString(" ")
 }
 
+/** The bar counts the ticked accounts; an unticked one that still has the skill is said after, in the row's words. */
+internal fun savedText(status: SetupStatus.Saved): String {
+    val counted = if (status.done < status.total) SetupText.savePart(status.done, status.total) else SetupText.saveDone(status.done)
+    return if (status.extra > 0) "$counted. ${SetupText.whoDiffers(status.extra)}." else counted
+}
+
 internal fun noticeText(status: SetupStatus, accounts: Map<String, SetupAccount>): String = when (status) {
     is SetupStatus.OfferDone -> SafeText.line(status.name).let { if (status.agent) SetupAgentText.offerDone(it) else SetupText.offerDone(it) }
     SetupStatus.Managed -> SetupText.accManaged
     is SetupStatus.Refused -> refusalText(status.why, status.agent)
-    is SetupStatus.Saved -> if (status.done < status.total) SetupText.savePart(status.done, status.total) else SetupText.saveDone(status.done)
+    is SetupStatus.Saved -> savedText(status)
+    is SetupStatus.Skill -> skillNoticeText(status)
     is SetupStatus.UsedShared -> SetupText.ownUseDone(accounts[status.accountId]?.let(::setupAccountName) ?: status.accountId, SafeText.line(status.name))
 }
 
@@ -306,6 +319,7 @@ internal fun ListRow(
     extra: String? = null,
     chip: String? = null,
     end: SetupWhoEnd? = null,
+    endText: String? = null,
     warn: String? = null,
     tag: String? = null,
     onClick: (() -> Unit)? = null,
@@ -340,14 +354,14 @@ internal fun ListRow(
             }
             extra?.let { Text(it, color = t.muted, style = settingsText(type.ui, 12f, 400, lineHeight = 1.6f)) }
             warn?.let { SetupWarn(it) }
-            end?.let { Who(it) }
+            end?.let { Who(it, endText) }
         }
         if (onClick != null) Icon(TetherIcons.ChevronRight, contentDescription = null, tint = t.muted, modifier = Modifier.size(18.dp))
     }
 }
 
 @Composable
-private fun Who(end: SetupWhoEnd) {
+private fun Who(end: SetupWhoEnd, said: String? = null) {
     val t = LocalTetherTokens.current
     val icon: ImageVector = when {
         end.asks -> TetherIcons.TriangleAlert
@@ -356,7 +370,7 @@ private fun Who(end: SetupWhoEnd) {
     }
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, contentDescription = null, tint = if (end.asks) t.attentionInk else t.muted, modifier = Modifier.size(15.dp))
-        Text(whoText(end), color = if (end.asks) t.attentionInk else t.ink, style = settingsText(LocalTetherTypography.current.ui, 13f, 600))
+        Text(said ?: whoText(end), color = if (end.asks) t.attentionInk else t.ink, style = settingsText(LocalTetherTypography.current.ui, 13f, 600))
     }
 }
 

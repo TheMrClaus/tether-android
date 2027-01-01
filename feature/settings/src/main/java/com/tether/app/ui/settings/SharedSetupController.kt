@@ -16,6 +16,7 @@ import com.tether.app.client.SetupHand
 import com.tether.app.client.SetupInstructionsReply
 import com.tether.app.client.SetupOffer
 import com.tether.app.client.SetupRule
+import com.tether.app.client.SetupSkills
 import com.tether.app.client.SetupView
 import com.tether.app.client.SetupWho
 import kotlinx.coroutines.CoroutineScope
@@ -47,19 +48,27 @@ enum class SetupField { Text, Types }
 
 /** A rule, an agent, the shared instructions (the host's CLAUDE.md), or one account's own CLAUDE.md. */
 internal enum class SetupKind {
-    Rule, Agent, Instructions, Own;
+    Rule, Agent, Instructions, Own, Skill;
 
     /** A named thing of a shared list: an agent works like a rule. */
     val isItem: Boolean get() = this == Rule || this == Agent
 }
 
 internal sealed interface SetupStatus {
-    data class Saved(val done: Int, val total: Int) : SetupStatus
+    data class Saved(val done: Int, val total: Int, val extra: Int = 0) : SetupStatus
     data class UsedShared(val accountId: String, val name: String) : SetupStatus
     /** [agent] on this and [Refused]: the sentence and the section that says it are the agents'. */
     data class OfferDone(val name: String, val agent: Boolean = false) : SetupStatus
     data object Managed : SetupStatus
     data class Refused(val why: SetupRefusal, val agent: Boolean = false) : SetupStatus
+
+    /** What a skill's row or page answered: said in the skills section. */
+    sealed interface Skill : SetupStatus
+    /** It is shared now; [word] says whether every account has it and the choice of all was saved. */
+    data class SkillShared(val name: String, val word: SetupShareWord) : Skill
+    data object SkillGone : Skill
+    data object SkillsUnread : Skill
+    data class SkillRefused(val why: SetupRefusal, val code: String, val error: String) : Skill
 }
 
 /**
@@ -194,7 +203,7 @@ private fun present(draft: SetupDraft, accounts: List<SetupAccount>): SetupDraft
     val base = known(draft.base.who, accounts)
     if (who === draft.who && base === draft.base.who) return draft
     // A rule whose every ticked account was removed: he chooses again before it is saved, never for nobody by itself.
-    val gone = draft.gone || (draft.kind.isItem && !who.all && who !== draft.who && who.accounts.orEmpty().isEmpty())
+    val gone = draft.gone || ((draft.kind.isItem || draft.kind == SetupKind.Skill) && !who.all && who !== draft.who && who.accounts.orEmpty().isEmpty())
     return draft.copy(
         who = who, gone = gone, listOpen = draft.listOpen || gone, base = draft.base.copy(who = base),
         failed = draft.failed.filter { each -> accounts.any { it.id == each.accountId } },
@@ -202,7 +211,9 @@ private fun present(draft: SetupDraft, accounts: List<SetupAccount>): SetupDraft
 }
 
 /** Why this draft cannot be saved: the account it was for was removed. null when nothing of the kind. */
-internal fun removedReason(draft: SetupDraft, view: SetupView): String? = when {
+internal fun removedReason(draft: SetupDraft, view: SetupView, skills: List<String>? = null): String? = when {
+    draft.kind == SetupKind.Skill && skills != null && draft.id !in skills -> SetupSkillText.gone
+    draft.gone && draft.kind == SetupKind.Skill -> SetupSkillText.goneOnly
     draft.kind == SetupKind.Own -> SetupText.accGoneOwn.takeIf { view.accounts.none { it.id == draft.id } }
     draft.gone -> if (draft.kind == SetupKind.Agent) SetupAgentText.ruleGoneOnly else SetupText.ruleGoneOnly
     else -> null
@@ -245,8 +256,21 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
     var agentFailure: SetupAnswer.Failed? by mutableStateOf(null)
         private set
 
+    /** The shared skills. Null with no [skillsFailure]: not read yet, or a server without them. */
+    var skills: SetupSkills? by mutableStateOf(null)
+        private set
+    var skillsFailure: SetupAnswer.Failed? by mutableStateOf(null)
+        private set
+    var allSkillsShown: String? by mutableStateOf(null)
+        private set
+    val skillNames: List<String>? get() = skills?.skills?.map { it.name }
+
     /** The list the pages of [kind] are drawn from. */
-    fun shelf(kind: SetupKind): SetupView? = if (kind == SetupKind.Agent) agentView else view
+    fun shelf(kind: SetupKind): SetupView? = when (kind) {
+        SetupKind.Agent -> agentView
+        SetupKind.Skill -> view?.let { list -> skills?.let { skillShelf(list, it) } }
+        else -> view
+    }
 
     private fun apiOf(kind: SetupKind): ClaudeSetupApi = if (kind == SetupKind.Agent) api.agentRoutes else api
 
@@ -363,6 +387,144 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
         }
     }
 
+    /** The skills read on its way, as [agentsJob]. */
+    private var skillsJob: Job? = null
+
+    private fun readSkills(rules: Job?) {
+        skillsJob?.cancel()
+        skillsJob = scope.launch {
+            val answer = api.skills(origin)
+            ensureActive()
+            rules?.join()
+            if (view == null) return@launch
+            when {
+                answer is SetupAnswer.Ok -> {
+                    skills = answer.body
+                    skillsFailure = null
+                }
+                (answer as SetupAnswer.Failed).status == 404 -> {
+                    // A skill page in view keeps the list it was drawn from.
+                    if (draft?.kind != SetupKind.Skill) skills = null
+                    skillsFailure = null
+                }
+                else -> skillsFailure = answer
+            }
+            fitDraft()
+        }
+    }
+
+    /** A write's answer is the whole list: a read still on its way is older. */
+    private fun wroteSkills(reply: SetupSkills) {
+        skillsJob?.cancel()
+        skills = reply
+        skillsFailure = null
+        fitDraft()
+    }
+
+    fun openSkill(name: String) {
+        notice = null
+        val at = ++nav
+        scope.launch {
+            val latest = reload(SetupKind.Skill)
+            if (at != nav) return@launch
+            val shelf = latest?.let { shelf(SetupKind.Skill) }
+            val skill = skills?.skills?.firstOrNull { it.name == name }
+            if (shelf == null || skill == null) {
+                notice = if (shelf != null) SetupStatus.SkillGone else SetupStatus.SkillsUnread
+                from = null
+                page = SetupPage.Library
+                return@launch
+            }
+            val base = SetupBase("", skill.who, null, skill.rev)
+            page = SetupPage.Editor(
+                null,
+                SetupDraft(++opened, name, "", name, true, false, "", skill.who, !everyone(skill.who, shelf.accounts), base, kind = SetupKind.Skill),
+            )
+        }
+    }
+
+    fun shareSkill(accountId: String, name: String) = actSkill(accountId, name, null)
+
+    fun chooseSkill(accountId: String, name: String, choice: String) = actSkill(accountId, name, choice)
+
+    /** A press on the account page that moves or links one of its skills: Share, Keep mine, Use the shared one. */
+    private fun actSkill(accountId: String, name: String, choice: String?) {
+        val reply = skills ?: return
+        if (busy) return
+        busy = true
+        notice = null
+        val at = ++nav
+        scope.launch {
+            var unsaved = false
+            val answer = try {
+                suspend fun post(rev: Int) =
+                    if (choice != null) api.chooseSkill(origin, name, accountId, choice, rev) else api.shareSkill(origin, name, accountId, rev)
+                val first = post(skillRev(reply, name))
+                // A name that is not shared any more may still hold ticks: there is nothing of them on screen to have missed.
+                val rev = (first as? SetupAnswer.Failed)
+                    ?.takeIf { choice == null && it.code == "stale" && reply.skills.none { skill -> skill.name == name } }?.rev
+                if (rev == null) {
+                    first
+                } else {
+                    val second = post(rev)
+                    // Those ticks still hold after the share. He pressed "all accounts", so that is sent before it is said.
+                    val skill = (second as? SetupAnswer.Ok)?.body?.skills?.firstOrNull { it.name == name }
+                    if (skill == null || sameWho(skill.who, SetupWho.everyone())) {
+                        second
+                    } else {
+                        val all = api.saveSkill(origin, name, skill.rev, SetupWho.everyone())
+                        if (all is SetupAnswer.Ok) {
+                            all
+                        } else {
+                            // It may only be the answer that was lost: what stands now is what is said.
+                            val now = api.skills(origin)
+                            val stands = (now as? SetupAnswer.Ok)?.body?.skills?.firstOrNull { it.name == name }
+                            unsaved = stands == null || !sameWho(stands.who, SetupWho.everyone())
+                            if (now is SetupAnswer.Ok) now else second
+                        }
+                    }
+                }
+            } finally {
+                busy = false
+            }
+            var landed = (answer as? SetupAnswer.Ok)?.body
+            if (answer is SetupAnswer.Ok) {
+                wroteSkills(answer.body)
+            } else {
+                reload(SetupKind.Skill)
+                // No answer to a Share does not say that nothing was shared: the list that was just read does.
+                if (choice == null && (answer as SetupAnswer.Failed).status == 0) landed = skills?.takeIf { read -> read.skills.any { it.name == name } }
+            }
+            // Shared, and still not everywhere: an account with its own folder or none does not get it.
+            val word = landed?.takeIf { choice == null }?.let { shareWord(name, it, unsaved) }
+            if (at != nav) return@launch
+            if (answer is SetupAnswer.Failed && landed == null) {
+                notice = SetupStatus.SkillRefused(refusal(answer), answer.code, answer.error)
+            } else {
+                if (word != null) notice = SetupStatus.SkillShared(name, word)
+                cameBack = skillRow(name)
+            }
+        }
+    }
+
+    private suspend fun sendSkill(sent: SetupDraft, again: Boolean): Boolean {
+        val name = sent.id ?: return false
+        val answer = api.saveSkill(origin, name, sent.base.rev, sent.who)
+        if (answer !is SetupAnswer.Ok) return refused(sent, answer as SetupAnswer.Failed, again)
+        wroteSkills(answer.body)
+        val skill = answer.body.skills.firstOrNull { it.name == name } ?: return true
+        amend(sent.serial) { now ->
+            val accounts = accountsOf(SetupKind.Skill)
+            val (next, _) = rebase(sent.fields(), now, SetupBase("", skill.who, null, skill.rev), accounts)
+            val open = if (now.listOpen != sent.listOpen) now.listOpen else now.listOpen && !everyone(skill.who, accounts)
+            next.copy(
+                saving = false, theirs = null, listOpen = open,
+                status = if (next.dirty) null else skillSaved(name, skill.who, answer.body).let { SetupStatus.Saved(it.done, it.total, it.extra) },
+            )
+        }
+        return true
+    }
+
     private fun fitDraft() {
         draft?.let { held -> shelf(held.kind)?.let { list -> amend(held.serial) { present(it, list.accounts) } } }
     }
@@ -372,6 +534,7 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
         view = view?.let(change)
         listApplied = ++listSeq
         if (agentsJob?.isActive == true) readAgents(null)
+        if (skillsJob?.isActive == true) readSkills(null)
     }
 
     /** He picked a page himself: Back no longer returns to an account. */
@@ -388,7 +551,11 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
     }
 
     fun showAll(accountId: String, kind: SetupKind = SetupKind.Rule) {
-        if (kind == SetupKind.Agent) allAgentsShown = accountId else allShown = accountId
+        when (kind) {
+            SetupKind.Agent -> allAgentsShown = accountId
+            SetupKind.Skill -> allSkillsShown = accountId
+            else -> allShown = accountId
+        }
     }
 
     /** Open a page from an account's page; unsaved text asks first. */
@@ -504,6 +671,8 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
         val rules = Job()
         readAgents(rules)
         val agents = agentsJob
+        readSkills(rules)
+        val named = skillsJob
         val answer = api.view(origin)
         val read = if (mine < listApplied) view else {
             listApplied = mine
@@ -516,7 +685,10 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
                 }
                 is SetupAnswer.Failed -> {
                     // With rules still shown, the agents on their way are still wanted.
-                    if (view == null) agents?.cancel()
+                    if (view == null) {
+                        agents?.cancel()
+                        named?.cancel()
+                    }
                     failure = answer
                     if (page !is SetupPage.Editor) {
                         hidden = answer.status == 404
@@ -530,6 +702,9 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
         if (kind == SetupKind.Agent) {
             while (agentsJob?.isActive == true) agentsJob?.join()
         }
+        if (kind == SetupKind.Skill) {
+            while (skillsJob?.isActive == true) skillsJob?.join()
+        }
         return read
     }
 
@@ -538,12 +713,15 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
     fun canSave(): Boolean {
         val draft = draft ?: return false
         val view = shelf(draft.kind) ?: return false
+        // Without the shared folder there is nothing to tick: a draft he kept waits until it can be read again.
+        if (draft.kind == SetupKind.Skill && skills?.readable == false) return false
         val paths = draft.paths
-        if (draft.saving || draft.theirs != null || removedReason(draft, view) != null || draft.text.toByteArray().size > view.maxTextBytes || paths?.isEmpty() == true) return false
+        if (draft.saving || draft.theirs != null || removedReason(draft, view, skillNames) != null || draft.text.toByteArray().size > view.maxTextBytes || paths?.isEmpty() == true) return false
         if (draft.kind == SetupKind.Own) return view.own.firstOrNull { it.accountId == draft.id }?.editable != false && draft.dirty
         if (draft.kind == SetupKind.Instructions) {
             return view.instructions.editable && (draft.dirty || draft.base.sha256 == null || draft.failed.isNotEmpty())
         }
+        if (draft.kind == SetupKind.Skill) return draft.dirty
         if (draft.id == null) return draft.text.isNotBlank() && draft.name.isNotBlank()
         return draft.dirty || editor?.rule?.targets.orEmpty().any { it.state in setOf("missing", "pending", "error") }
     }
@@ -767,6 +945,7 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
 
     /** Send [sent], the draft as it was at the press. True when the server took it. [again]: it is the second try. */
     private suspend fun send(sent: SetupDraft, again: Boolean = false): Boolean {
+        if (sent.kind == SetupKind.Skill) return sendSkill(sent, again)
         if (sent.kind == SetupKind.Own) return sendOwn(sent, again)
         if (sent.kind == SetupKind.Instructions) return sendInstructions(sent, again)
         val answer = if (sent.id == null) {
@@ -806,6 +985,16 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
         SetupKind.Rule, SetupKind.Agent -> apiOf(sent.kind).rule(origin, sent.id.orEmpty()).body()?.let {
             SetupBase(it.text, it.rule.who, it.rule.paths, it.rule.rev) to it.rule
         }
+        SetupKind.Skill -> api.skills(origin).body()?.let { reply ->
+            wroteSkills(reply)
+            val skill = reply.skills.firstOrNull { it.name == sent.id }
+            if (skill == null) {
+                failed(SetupAnswer.Failed(404, "not_found"))
+                null
+            } else {
+                SetupBase("", skill.who, null, skill.rev) to null
+            }
+        }
         SetupKind.Instructions -> api.instructions(origin).body()?.let {
             SetupBase(it.text.orEmpty(), it.instructions.who, null, 0, it.instructions.sha256) to null
         }
@@ -823,7 +1012,7 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
         amend(sent.serial, rule) { now ->
             val accounts = accountsOf(sent.kind)
             val (next, clash) = rebase(fieldsOf(sent.base), now, fresh, accounts)
-            val theirs = if (stale || clash.isNotEmpty()) SetupTheirs(fresh.text, fresh.rev, fresh.sha256, fresh.paths, clash) else null
+            val theirs = if (stale || clash.isNotEmpty()) SetupTheirs(fresh.text.takeIf { sent.kind != SetupKind.Skill }, fresh.rev, fresh.sha256, fresh.paths, clash) else null
             finish(
                 next.copy(
                     saving = false, theirs = theirs, name = rule?.name ?: next.name,
@@ -895,8 +1084,12 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
     }
 
     private fun take(serial: Int, theirs: SetupTheirs) = amend(serial) {
+        // A skill is only its ticks, so the new version is the server's ticks as a whole.
+        val ticks = if (it.kind == SetupKind.Skill) it.base.who else it.who
         it.copy(
             theirs = null, status = null, refused = null,
+            who = ticks, gone = it.gone && it.kind != SetupKind.Skill,
+            listOpen = it.listOpen || (it.kind == SetupKind.Skill && !sameWho(ticks, SetupWho.everyone())),
             text = if (SetupField.Text in theirs.clash) theirs.text.orEmpty() else it.text,
             typesOn = if (SetupField.Types in theirs.clash) theirs.types != null else it.typesOn,
             types = if (SetupField.Types in theirs.clash) typesField(theirs.types) else it.types,
@@ -1063,6 +1256,7 @@ internal class SharedSetupController(private val api: ClaudeSetupApi, val origin
             cameBack = when (left?.kind) {
                 SetupKind.Own -> "own"
                 SetupKind.Agent -> left.id?.let(::agentRow)
+                SetupKind.Skill -> left.id?.let(::skillRow)
                 else -> left?.id
             }
             route = SetupRoute.Account(back.entity)

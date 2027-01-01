@@ -138,6 +138,39 @@ data class SetupAgentList(
 @Serializable data class SetupDone(val ok: Boolean)
 @Serializable data class SetupAdoptFile(val accountId: String, val file: String, val sha256: String)
 
+// Skills: named folders, not numbered. Every skill route answers [SetupSkills].
+
+@Serializable data class SetupSkill(val name: String, val who: SetupWho, val rev: Int = 0)
+
+/** [kind]: blocked, failed, taken or same-name. [kept] is relative to the account's config folder. */
+@Serializable
+data class SetupSkillProblem(val kind: String, val name: String? = null, val kept: String? = null, val error: String? = null, val code: String? = null, val undone: Boolean? = null)
+
+/** An entry of an account's own folder that is not Tether's link. [kind]: ours, folder, file or foreign-link. */
+@Serializable data class SetupSkillHand(val name: String, val kind: String)
+
+/** [state]: whole, converted, own, foreign, none or external. [skills]: what the ticks give it. [has]: the shared skills its folder really leads to now. [dangling]: those whose link there leads nowhere. */
+@Serializable
+data class SetupSkillAccount(
+    val id: String,
+    val state: String,
+    val skills: List<String> = emptyList(),
+    val has: List<String> = emptyList(),
+    val hand: List<SetupSkillHand> = emptyList(),
+    val problems: List<SetupSkillProblem> = emptyList(),
+    val dangling: List<String> = emptyList(),
+)
+
+/** [primary]: the account-sync primary. [primaryKeeps]: it holds one link per skill. Older servers send neither. */
+@Serializable
+data class SetupSkills(
+    val readable: Boolean,
+    val skills: List<SetupSkill>,
+    val accounts: List<SetupSkillAccount>,
+    val primary: String? = null,
+    val primaryKeeps: Boolean = false,
+)
+
 sealed interface SetupAnswer<out T> {
     data class Ok<T>(val body: T) : SetupAnswer<T>
 
@@ -189,6 +222,16 @@ interface ClaudeSetupApi {
      * to the /agents routes and answer in the rules' shapes, texts with plain line ends. `paths` is never sent.
      */
     val agentRoutes: ClaudeSetupApi get() = Unavailable
+
+    /** The shared skills. 404: a server without them; the rest still works. */
+    suspend fun skills(origin: String): SetupAnswer<SetupSkills> = SetupAnswer.Failed(404)
+    suspend fun saveSkill(origin: String, name: String, rev: Int, who: SetupWho): SetupAnswer<SetupSkills> = SetupAnswer.Failed(404)
+
+    /** The account's own skill [name] becomes a shared one. [rev] is that of the name. */
+    suspend fun shareSkill(origin: String, name: String, accountId: String, rev: Int): SetupAnswer<SetupSkills> = SetupAnswer.Failed(404)
+
+    /** [choice]: "keep-mine" or "use-shared", the answer to a taken name. */
+    suspend fun chooseSkill(origin: String, name: String, accountId: String, choice: String, rev: Int): SetupAnswer<SetupSkills> = SetupAnswer.Failed(404)
 
     /** No client (previews, fakes): nothing is ever sent. */
     object Unavailable : ClaudeSetupApi {

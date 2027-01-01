@@ -46,6 +46,27 @@ class FixedRouteHttpTest {
         assertEquals(1, server.requestCount)
     }
 
+    @Test fun aFreeNameFollowsTheSkillsCollectionOnly() = runBlocking<Unit> {
+        val put = FixedRouteHttp.Method.PUT
+        val post = FixedRouteHttp.Method.POST
+        val skills = FixedRouteHttp.SKILLS_PATH
+        val refused = listOf(
+            Triple(put, "/api/devices", "x" to null),
+            Triple(put, "/api/claude-setup", "skills" to null),
+            Triple(put, "/api/claude-setup/agents", "x" to null),
+            Triple(post, skills, "x" to null),
+            Triple(FixedRouteHttp.Method.DELETE, skills, "x" to null),
+            Triple(put, skills, "x" to "share"),
+            Triple(post, skills, "x" to "delete"),
+            Triple(post, skills, "x" to ".."),
+        )
+        for ((method, path, skill) in refused) {
+            assertEquals("$method $path $skill", FixedRouteHttp.Outcome.NotBuilt(origin), route.call(paired, origin, method, path, skill = skill))
+        }
+        assertEquals(FixedRouteHttp.Outcome.NotBuilt(origin), route.call(paired, origin, put, skills, query = "force" to "1", skill = "x" to null))
+        assertEquals(0, server.requestCount)
+    }
+
     @Test fun aSignerThatThrowsSendsNothing() = runBlocking<Unit> {
         val throwing = FilesAuthority.Paired(server.url("/")) { error("no key") }
         assertEquals(FixedRouteHttp.Outcome.NotBuilt(origin), route.call(throwing, origin, FixedRouteHttp.Method.POST, "/api/devices/pair"))

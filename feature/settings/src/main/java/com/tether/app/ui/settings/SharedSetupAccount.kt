@@ -69,13 +69,14 @@ internal fun SharedSetupAccountSection(c: SharedSetupController?, accountId: Str
     if (skipped != null) {
         val agents = c.agentView?.accounts?.firstOrNull { it.id == id }
         val agentsSkipped = if (agents != null) agents.skipped == skipped else c.agentFailure == null
-        if (skipped == "external" || agentsSkipped) {
+        if (skipped == "external" || (agentsSkipped && c.skills == null && c.skillsFailure == null)) {
             SetupLine(if (skipped == "linked") SetupText.skipLinked else SetupText.skipExternal, Modifier.testTag(SetupAccountTags.Section))
             return
         }
     }
     RulesSection(c, accountId, hostDefault, entity, narrow)
     AgentsSection(c, accountId, hostDefault, entity, narrow)
+    SkillsSection(c, id, entity, narrow)
 }
 
 @Composable
@@ -206,7 +207,8 @@ private fun AgentsSection(c: SharedSetupController, accountId: String, hostDefau
 /** A refused share or adopt is said in its own section. */
 @Composable
 private fun Notice(c: SharedSetupController, view: SetupView, agent: Boolean) {
-    val notice = c.notice?.takeIf { ((it as? SetupStatus.Refused)?.agent ?: (it as? SetupStatus.OfferDone)?.agent ?: false) == agent } ?: return
+    // A skill's answer is said in the skills section.
+    val notice = c.notice?.takeIf { it !is SetupStatus.Skill }?.takeIf { ((it as? SetupStatus.Refused)?.agent ?: (it as? SetupStatus.OfferDone)?.agent ?: false) == agent } ?: return
     SetupLine(noticeText(notice, view.accounts.associateBy { it.id }), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
 }
 
@@ -310,7 +312,7 @@ private fun AccountRuleRow(row: SetupAccountRule, kind: SetupKind, account: Stri
 /** The row he came back from is brought into view. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Returned(c: SharedSetupController, id: String, row: @Composable () -> Unit) {
+internal fun Returned(c: SharedSetupController, id: String, row: @Composable () -> Unit) {
     val bring = remember { BringIntoViewRequester() }
     val came = c.cameBack == id
     LaunchedEffect(came) {

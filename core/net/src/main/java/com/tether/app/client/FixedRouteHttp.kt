@@ -97,6 +97,11 @@ class FixedRouteHttp(
         once: Boolean = false,
         /** tth-7k0g: a second parameter, only with [query] (`/api/claude-setup/file?account=&file=`). */
         second: Pair<String, String>? = null,
+        /**
+         * tth-7k0g, the skill routes only ([isSkillRoute]): a skill folder's name after [path], then `share`,
+         * `choice` or nothing. The name is percent-encoded here as one segment.
+         */
+        skill: Pair<String, String?>? = null,
     ): Outcome {
         val paired = when (authority) {
             FilesAuthority.SignedOut -> return Outcome.SignedOut
@@ -113,10 +118,17 @@ class FixedRouteHttp(
         if (!PATH.matches(path)) return Outcome.NotBuilt(origin)
         val asked = listOfNotNull(query, second)
         if (asked.any { !QUERY_NAME.matches(it.first) }) return Outcome.NotBuilt(origin)
+        if (skill != null && (asked.isNotEmpty() || !isSkillRoute(method, path, skill))) return Outcome.NotBuilt(origin)
         // r2 (security F4): building and signing cannot throw past the caller (nothing is sent then).
         val request = try {
             val target = paired.origin.newBuilder().encodedPath(path).query(null).fragment(null)
                 .apply { asked.forEach { addQueryParameter(it.first, it.second) } }
+                .apply {
+                    if (skill != null) {
+                        addPathSegment(skill.first)
+                        skill.second?.let { addPathSegment(it) }
+                    }
+                }
                 .build()
             val builder = paired.sign(
                 Request.Builder().url(target).header("Accept", "application/json").header("Cache-Control", "no-store"),
@@ -139,7 +151,7 @@ class FixedRouteHttp(
             request.method != method.name ||
             !sameOrigin(request.url, paired.origin) ||
             serverOrigin(request.url.toString()) != wanted ||
-            request.url.encodedPath != path ||
+            (if (skill == null) request.url.encodedPath != path else request.url.pathSegments != path.drop(1).split('/') + listOfNotNull(skill.first, skill.second)) ||
             !queryIs(request.url, asked)
         ) {
             return Outcome.NotBuilt(origin)
@@ -206,6 +218,23 @@ class FixedRouteHttp(
 
         /** A fixed route: `/` then plain segments of letters, digits, `_` and `-` (r2, security F4). */
         val PATH = Regex("^/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+$")
+
+        /** The one collection a free name may follow. */
+        const val SKILLS_PATH = "/api/claude-setup/skills"
+
+        /**
+         * PUT `:name`, POST `:name/share` or `:name/choice`, and no other. The names refused are those the
+         * server refuses (empty, a dot segment, `/`, `\`, NUL); any other stays one segment once encoded.
+         */
+        private fun isSkillRoute(method: Method, path: String, skill: Pair<String, String?>): Boolean {
+            val (name, tail) = skill
+            if (path != SKILLS_PATH || name in setOf("", ".", "..") || name.any { it == '/' || it == '\\' || it == '\u0000' }) return false
+            return when (tail) {
+                null -> method == Method.PUT
+                "share", "choice" -> method == Method.POST
+                else -> false
+            }
+        }
 
         private val JSON_TYPE = "application/json".toMediaType()
         private const val EMPTY_OBJECT = "{}"

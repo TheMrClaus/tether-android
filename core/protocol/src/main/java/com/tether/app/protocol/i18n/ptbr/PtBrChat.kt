@@ -77,6 +77,7 @@ private fun PtTable.ptBrChat1() {
     text("Approvals differ", "Aprovações divergentes")
     text("Approvals not reported", "Aprovações não informadas")
     text("Apps & plugins", "Apps e plugins")
+    text("Archived. Read only.", "Arquivada. Somente leitura.")
     text("Ask about the selection", "Perguntar sobre a seleção")
     text("Ask about the selection…", "Pergunte sobre a seleção…")
     text("Ask first", "Perguntar antes")
@@ -95,6 +96,8 @@ private fun PtTable.ptBrChat1() {
     text("Auto-continue is off.", "A continuação automática está desativada.")
     text("Auto-continue is on — a limit hit schedules its own continuation.", "Continuação automática ativada — se atingir o limite, a continuação é agendada sozinha.")
     text("Auto-continue when the limit resets", "Continuar automaticamente quando o limite renovar")
+    text("Automatic note", "Nota automática")
+    text("Automatic note, not sent", "Nota automática, não enviada")
     text("Automatic resume scheduled for {limitClockTime}.", "Retomada automática agendada para {limitClockTime}.")
     text("Available", "Disponível")
     text("Available when this turn ends", "Disponível quando este turno terminar")
@@ -178,6 +181,7 @@ private fun PtTable.ptBrChat1() {
     text("Copied query", "Consulta copiada")
     text("Copied summary", "Resumo copiado")
     text("Copied text", "Texto copiado")
+    text("Copy", "Copiar")
     text("Copy URL", "Copiar URL")
     text("Copy code", "Copiar código")
     text("Copy command", "Copiar comando")
@@ -223,6 +227,7 @@ private fun PtTable.ptBrChat1() {
     text("Disable {name} skill", "Desativar a skill {name}")
     text("Disabled", "Desativado")
     text("Disabled for this deployment.", "Desativado neste deploy do Tether.")
+    text("Discard typed text", "Descartar o texto digitado")
     text("Dismiss", "Dispensar")
     text("Dismiss background-loss notice", "Dispensar aviso de tarefa perdida em segundo plano")
     text("Dismiss context-compacted notice", "Dispensar aviso de contexto compactado")
@@ -373,6 +378,7 @@ private fun PtTable.ptBrChat1() {
     text("No GitHub repo detected for this workspace.", "Nenhum repositório do GitHub detectado neste espaço de trabalho.")
     text("No MCP servers reported.", "Nenhum servidor MCP informado.")
     text("No agents reported.", "Nenhum agente informado.")
+    text("No answer from Tether. Check your connection and try again.", "Sem resposta do Tether. Verifique a conexão e tente de novo.")
     text("No apps or plugins reported.", "Nenhum app ou plugin informado.")
     text("No camera app is available to take a photo.", "Nenhum app de câmera disponível para tirar uma foto.")
     text("No changes vs {baseRef}", "Sem alterações em relação a {baseRef}")
@@ -404,15 +410,15 @@ private fun PtTable.ptBrChat1() {
     text("Not available in this session.", "Indisponível nesta sessão.")
     text("Not available on this model.", "Indisponível neste modelo.")
     text("Not available right now.", "Indisponível no momento.")
+}
+
+private fun PtTable.ptBrChat2() {
     text("Not available through this connection.", "Indisponível por esta conexão.")
     text("Not connected — reconnecting. Try the takeover again in a moment.", "Sem conexão — reconectando. Tente assumir de novo daqui a pouco.")
     text("Not connected — the setting was not changed.", "Sem conexão — a configuração não foi alterada.")
     text("Not delivered", "Não entregue")
     text("Not delivered ({summary})", "Não entregue ({summary})")
     text("Not delivered ({summary}). {gone}", "Não entregue ({summary}). {gone}")
-}
-
-private fun PtTable.ptBrChat2() {
     text("Not included on your current plan.", "Não está incluído no seu plano atual.")
     text("Not offered by this model", "Este modelo não oferece")
     text("Not sent — the link was down", "Não enviada — a conexão estava fora do ar")
@@ -421,9 +427,6 @@ private fun PtTable.ptBrChat2() {
     text("Not sent — the upload failed.", "Não enviada — o upload falhou.")
     text("Not sent — the upload failed. ", "Não enviada — o upload falhou. ")
     text("Not sent: this session was handed off.", "Não enviada: esta sessão foi transferida.")
-    text("Send it again, or remove it.", "Envie de novo ou remova a mensagem.")
-    text("Automatic note, not sent", "Nota automática, não enviada")
-    text("Automatic note", "Nota automática")
     text("Not sent: this session was handed off. Remove it.", "Não enviada: esta sessão foi transferida. Remova a mensagem.")
     text("Not sent: this session was handed off. Send it again in the new session, then remove it here.", "Não enviada: esta sessão foi transferida. Envie de novo na nova sessão e remova daqui.")
     text("Nothing was sent.", "Nada foi enviado.")
@@ -442,6 +445,7 @@ private fun PtTable.ptBrChat2() {
     text("Open pull requests for this workspace's GitHub repository", "Pull requests abertos do repositório GitHub deste espaço de trabalho")
     text("Open the in-console browser", "Abrir o navegador do console")
     text("Open the menu to pick or create a session.", "Abra o menu para escolher ou criar uma sessão.")
+    text("Open the session that took over", "Abrir a sessão que assumiu a conversa")
     text("Open {name}", "Abrir {name}")
     text("Open “{name}”", "Abrir “{name}”")
     text("Open “{name}” (archived)", "Abrir “{name}” (arquivada)")
@@ -521,6 +525,9 @@ private fun PtTable.ptBrChat2() {
     text("Remove the delegate mention", "Remover a menção de delegação")
     text("Remove the handover instruction to cancel the handover", "Remova a instrução de transferência para cancelar a transferência")
     text("Remove {name}", "Remover {name}")
+    text("Reopen", "Reabrir")
+    text("Reopen the chat to send or change this.", "Reabra a conversa para enviar ou alterar isto.")
+    text("Reopening…", "Reabrindo…")
     text("Replay only — configure the {label} engine to continue this conversation.", "Somente reprodução — configure a engine {label} para continuar esta conversa.")
     text("Reply to message", "Responder à mensagem")
     text("Replying", "Respondendo")
@@ -532,6 +539,7 @@ private fun PtTable.ptBrChat2() {
     text("Resets at {resetClock}.", "Renova às {resetClock}.")
     text("Resets {reset}", "Renovação: {reset}")
     text("Responds faster, but uses more of your usage allowance per turn.", "Responde mais rápido, mas gasta mais da sua cota de uso por turno.")
+    text("Restart Tether to finish updating, then try again.", "Reinicie o Tether para concluir a atualização e tente de novo.")
     text("Restored from the latest native turn", "Restaurado do último turno nativo")
     text("Restored model: {value}", "Modelo restaurado: {value}")
     text("Restored native session settings", "Configurações restauradas da sessão nativa")
@@ -576,6 +584,7 @@ private fun PtTable.ptBrChat2() {
     text("Send a message to open this opencode session, then reopen this panel.", "Envie uma mensagem para abrir esta sessão do opencode e depois abra este painel de novo.")
     text("Send a message to start the conversation.", "Envie uma mensagem para começar a conversa.")
     text("Send again", "Enviar de novo")
+    text("Send it again, or remove it.", "Envie de novo ou remova a mensagem.")
     text("Send message", "Enviar mensagem")
     text("Send this command to the background", "Enviar este comando para segundo plano")
     text("Send to agent", "Enviar ao agente")
@@ -709,6 +718,7 @@ private fun PtTable.ptBrChat2() {
     text("Thinking", "Pensando")
     text("This agent printed no output.", "Este agente não gerou nenhuma saída.")
     text("This background agent is not allowed to request this tool.", "Este agente em segundo plano não tem permissão para pedir esta ferramenta.")
+    text("This chat is read only.", "Esta conversa é somente leitura.")
     text("This legacy OpenCode session cannot deliver interactive answers. Interrupt this turn and start a new OpenCode chat to continue with question support.", "Esta sessão antiga do OpenCode não consegue entregar respostas interativas. Interrompa este turno e inicie uma nova conversa no OpenCode para continuar com suporte a perguntas.")
     text("This message is too large to send in one piece (at most {size} encoded). Remove an attachment and try again.", "Esta mensagem é grande demais para ir de uma só vez (no máximo {size} depois de codificada). Remova um anexo e tente de novo.")
     text("This page is on a private or local address{where}.", "Esta página está em um endereço privado ou local{where}.")
@@ -803,6 +813,9 @@ private fun PtTable.ptBrChat2() {
     text("Withdraw message", "Retirar mensagem")
     text("Withdraw queued message from another session", "Retirar mensagem na fila vinda de outra sessão")
     text("Work on this issue", "Trabalhar nesta issue")
+}
+
+private fun PtTable.ptBrChat3() {
     text("Working directory", "Pasta de trabalho")
     text("Working tree ({size})", "Sem commit ({size})")
     text("Write", "Escrita", ctx = "permission")
@@ -816,9 +829,6 @@ private fun PtTable.ptBrChat2() {
     text("Your main chat stays as it is.", "Sua conversa principal continua como está.")
     text("Zoom in", "Aumentar zoom")
     text("Zoom out", "Diminuir zoom")
-}
-
-private fun PtTable.ptBrChat3() {
     text("a billing problem was reported", "um problema de cobrança foi informado")
     text("agent", "agente")
     text("all matches", "todas as ocorrências")

@@ -106,6 +106,34 @@ class HttpClaudeSetup(http: OkHttpClient, private val authority: () -> FilesAuth
         }
     }
 
+    override suspend fun skills(origin: String) = get(origin, FixedRouteHttp.SKILLS_PATH, SetupSkills.serializer())
+
+    override suspend fun saveSkill(origin: String, name: String, rev: Int, who: SetupWho) =
+        skill(origin, FixedRouteHttp.Method.PUT, name, null) {
+            put("who", who(who))
+            put("rev", rev)
+        }
+
+    override suspend fun shareSkill(origin: String, name: String, accountId: String, rev: Int) =
+        skill(origin, FixedRouteHttp.Method.POST, name, "share") {
+            put("accountId", accountId)
+            put("rev", rev)
+        }
+
+    override suspend fun chooseSkill(origin: String, name: String, accountId: String, choice: String, rev: Int) =
+        skill(origin, FixedRouteHttp.Method.POST, name, "choice") {
+            put("accountId", accountId)
+            put("choice", choice)
+            put("rev", rev)
+        }
+
+    /** A skill's name is a folder's: it travels as one encoded path segment. */
+    private suspend fun skill(origin: String, method: FixedRouteHttp.Method, name: String, tail: String?, fields: JsonObjectBuilder.() -> Unit) =
+        answer(
+            route.call(authority(), origin, method, FixedRouteHttp.SKILLS_PATH, buildJsonObject(fields), once = true, skill = name to tail),
+            SetupSkills.serializer(),
+        )
+
     override suspend fun agents(origin: String) = get(origin, AGENTS, SetupAgentList.serializer())
 
     override val agentRoutes: ClaudeSetupApi by lazy { Agents(this) }
